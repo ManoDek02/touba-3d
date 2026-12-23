@@ -5,6 +5,7 @@ import type { Mood } from '../domain/mood'
 
 const SOURCE = 'touba'
 export const ROUTE_SOURCE = 'route'
+export const TILES_PATH = 'tiles/touba.pmtiles'
 
 interface Palette {
   flavor: Flavor
@@ -80,7 +81,7 @@ export function buildStyle(mood: Mood, baseUrl: string): StyleSpecification {
       [ROUTE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       [SOURCE]: {
         type: 'vector',
-        url: `pmtiles://${baseUrl}tiles/touba.pmtiles`,
+        url: `pmtiles://${baseUrl}${TILES_PATH}`,
         attribution:
           '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noreferrer">Microsoft</a> · <a href="https://protomaps.com" target="_blank" rel="noreferrer">Protomaps</a>',
       },

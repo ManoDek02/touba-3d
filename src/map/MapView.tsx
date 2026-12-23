@@ -16,13 +16,18 @@ import { findTarget } from '../state/targets'
 import { CATEGORY_ICONS, createIconElement, POINT_ICONS } from '../ui/icons'
 import { flyIn, measureFrames, reducedMotion, startView, viewPadding, wantsIntro } from './camera'
 import { SceneLayer } from './scene/SceneLayer'
-import { buildStyle, FIRST_LAYER_ABOVE_SCENE, ROUTE_SOURCE, SIMPLE_BUILDINGS } from './style'
+import { buildStyle, FIRST_LAYER_ABOVE_SCENE, ROUTE_SOURCE, SIMPLE_BUILDINGS, TILES_PATH } from './style'
+import { openTiles } from './tileFile'
 
 // Le worker est livré comme fichier à part : MapLibre doit connaître son adresse.
 setWorkerUrl(workerUrl)
-addProtocol('pmtiles', new Protocol().tile)
 
 const BASE_URL = new URL(import.meta.env.BASE_URL, window.location.origin).href
+// Même adresse que dans buildStyle : c'est elle qui relie la carte à ce lecteur.
+const tileProtocol = new Protocol()
+tileProtocol.add(openTiles(`${BASE_URL}${TILES_PATH}`))
+addProtocol('pmtiles', tileProtocol.tile)
+
 /** Au-delà de cette durée médiane par image, on passe à l'affichage allégé. */
 const SLOW_FRAME_MS = 48
 const TOUR_STEP_MS = 11_000

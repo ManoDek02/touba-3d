@@ -73,6 +73,20 @@ maisons, essence des arbres, lampadaires, passants, mobilier du parvis.
   l'alphabet rendrait faux tous les codes déjà partagés.
 - Le lien et le QR code placent tout après le `#` : le serveur ne reçoit ni le lieu ni l'heure.
 
+## Mise en ligne
+
+Le site est prévu pour Cloudflare Pages : de simples fichiers, sans serveur.
+
+1. Une seule fois : `npx wrangler@4.177.0 login`, puis
+   `npx wrangler@4.177.0 pages project create touba-3d --production-branch main`.
+2. À chaque version : `npm run deploy` (tests, construction, puis envoi du dossier `dist`).
+
+- `public/_headers` règle la sécurité et le cache. Il demande aussi aux moteurs de recherche de ne
+  pas référencer le site : retirer `X-Robots-Tag` pour l'ouverture au public. L'adresse reste
+  accessible à toute personne qui la connaît.
+- Cloudflare Pages ne sert pas les fichiers par morceaux : `src/map/tileFile.ts` charge donc la
+  carte en une fois. Chaque fichier doit rester sous 25 Mio.
+
 ## Mode hors ligne
 
 Après la première ouverture, tout est gardé sur l'appareil (`src/offline`). `vite-offline.ts` donne

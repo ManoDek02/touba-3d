@@ -1,5 +1,4 @@
 /// <reference lib="webworker" />
-import { sliceResponse } from './byteRange'
 import type { FromWorker, ToWorker } from './messages'
 
 declare const self: ServiceWorkerGlobalScope
@@ -88,9 +87,7 @@ async function removeOldFiles() {
 
 async function respond(request: Request, asset: Asset): Promise<Response> {
   const cached = await caches.match(keyOf(asset), { cacheName: CACHE }).catch(() => undefined)
-  if (!cached) return fetch(request)
-  const range = request.headers.get('Range')
-  return range ? sliceResponse(await cached.blob(), range, cached.headers.get('Content-Type') ?? '') : cached
+  return cached ?? fetch(request)
 }
 
 self.addEventListener('install', (event) => {

@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "deploy": "npm test && npm run build && npx wrangler@4.177.0 pages deploy dist --project-name touba-3d --branch main",
     "test": "vitest run",
     "data:roads": "node scripts/build-roads.mjs",
     "data:city": "node scripts/build-city.mjs"

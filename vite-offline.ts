@@ -6,7 +6,8 @@ import type { Plugin } from 'vite'
 
 const WORKER = 'sw.js'
 // Alphabet absent de l'interface. « latin-ext » reste : le wolof s'écrit avec « ŋ ».
-const SKIPPED = /vietnamese/
+// Les deux derniers fichiers ne servent qu'à l'hébergeur.
+const SKIPPED = /vietnamese|^_headers$|^404\.html$/
 
 /** Compile le service worker et lui donne la liste exacte des fichiers de cette version. */
 export function offline(): Plugin {
