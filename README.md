@@ -46,7 +46,7 @@ Puis mettre à jour les rues avec `npm run data:roads` et la ville 3D avec `npm 
 ## Rendu 3D
 
 Tout le relief est dessiné par une seule couche, `src/map/scene/SceneLayer.ts`, dans le
-contexte WebGL de MapLibre. Les noms de rues et l'itinéraire passent toujours devant.
+contexte WebGL de MapLibre. L'itinéraire et les noms de quartiers passent toujours devant.
 
 - **Ambiances** : une ligne par moment de la journée dans `lighting.ts` (scène) et `style.ts`
   (carte). Celle d'ouverture suit l'heure de Touba.

@@ -149,6 +149,8 @@ export function MapView({ onReady }: { onReady: () => void }) {
     map.once('load', () => {
       const state = useAppStore.getState()
       sceneRef.current = installScene(map, state.mood, state.quality)
+      // Le visiteur a pu changer d'ambiance pendant le chargement.
+      paintMood(map, state.mood)
       drawRoute(map)
       readyRef.current()
       if (!intro) return
@@ -172,7 +174,7 @@ export function MapView({ onReady }: { onReady: () => void }) {
   }, [select, setTourPaused, setQuality])
 
   useEffect(() => {
-    // Avant la fin du chargement, la carte lit directement l'ambiance de départ.
+    // Pendant le chargement, rien à faire : l'ambiance sera appliquée à la fin.
     if (!mapRef.current || !sceneRef.current) return
     paintMood(mapRef.current, mood)
     sceneRef.current.setMood(mood, !reducedMotion())

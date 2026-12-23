@@ -1,5 +1,5 @@
 import { layers, namedFlavor, type Flavor } from '@protomaps/basemaps'
-import type { LineLayerSpecification, StyleSpecification } from 'maplibre-gl'
+import type { LayerSpecification, LineLayerSpecification, StyleSpecification } from 'maplibre-gl'
 import { LANDMARK_TILE_IDS } from '../data/mosque'
 import type { Mood } from '../domain/mood'
 
@@ -55,9 +55,12 @@ const PALETTES: Record<Mood, Palette> = {
   },
 }
 
-/** La scène 3D se glisse juste avant : le trajet et les noms restent toujours lisibles. */
+/** La scène 3D se glisse juste avant : le trajet et les noms de quartiers restent toujours lisibles. */
 export const FIRST_LAYER_ABOVE_SCENE = 'route-casing'
 export const SIMPLE_BUILDINGS = 'buildings-3d'
+
+/** Les noms de rues sont peints au sol : devant les minarets, ils barreraient la vue. */
+const isAbove = (layer: LayerSpecification) => layer.type === 'symbol' && !layer.id.startsWith('roads_')
 
 export function buildStyle(mood: Mood, baseUrl: string): StyleSpecification {
   const palette = PALETTES[mood]
@@ -88,7 +91,7 @@ export function buildStyle(mood: Mood, baseUrl: string): StyleSpecification {
     },
     light: { anchor: 'map', position: [1.3, 210, 40], ...palette.light },
     layers: [
-      ...base.filter((layer) => layer.type !== 'symbol'),
+      ...base.filter((layer) => !isAbove(layer)),
       {
         id: SIMPLE_BUILDINGS,
         type: 'fill-extrusion',
@@ -120,7 +123,7 @@ export function buildStyle(mood: Mood, baseUrl: string): StyleSpecification {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': palette.route[part], 'line-width': part === 'casing' ? 10 : 6 },
       })),
-      ...base.filter((layer) => layer.type === 'symbol'),
+      ...base.filter(isAbove),
     ],
   }
 }

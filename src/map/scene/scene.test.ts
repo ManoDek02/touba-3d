@@ -82,8 +82,9 @@ it('les pèlerins restent sur le parvis, hors des bâtiments', () => {
   expect(GALLERY_LOCAL.every((p) => isInside(p, offsetOutline([...ESPLANADE_LOCAL].reverse(), 1)))).toBe(true)
 })
 
-it('seuls le trajet et les noms passent devant la scène 3D', () => {
+it('seuls le trajet et les noms de quartiers passent devant la scène 3D', () => {
   const { layers } = buildStyle('day', 'http://localhost/')
   const above = layers.slice(layers.findIndex((layer) => layer.id === FIRST_LAYER_ABOVE_SCENE))
   expect(above.filter((layer) => layer.type !== 'symbol').map((layer) => layer.id)).toEqual(['route-casing', 'route-line'])
+  expect(above.filter((layer) => layer.id.startsWith('roads_'))).toEqual([])
 })
