@@ -2,6 +2,7 @@ import './shaderPatches' // En premier : les matériaux dépendent de ces correc
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as MapLibreMap } from 'maplibre-gl'
 import * as THREE from 'three'
 import { MOSQUE_ANGLE, MOSQUE_ORIGIN } from '../../data/mosque'
+import type { LocalPoint } from '../../domain/geo'
 import type { Mood } from '../../domain/mood'
 import type { Quality } from '../../domain/quality'
 import { createCityKit } from './city'
@@ -9,9 +10,9 @@ import { CityStream } from './CityStream'
 import { loadCity, type City } from './cityLoader'
 import { createGlows, type Glow } from './glow'
 import { createGround } from './ground'
+import { Life } from './life/Life'
 import { Lighting } from './lighting'
 import { buildMosque } from './mosque/buildMosque'
-import { crowd } from './mosque/esplanade'
 import { createMosqueMaterials } from './mosque/materials'
 import { createSky } from './sky'
 
@@ -71,11 +72,19 @@ export class SceneLayer implements CustomLayerInterface {
   private readonly sky: ReturnType<typeof createSky>
   private readonly city = new THREE.Group()
   private stream: CityStream | null = null
+  private life: Life | null = null
   private readonly glowRanges: { value: number }[] = []
   private readonly shadowArea = { x: NaN, z: NaN, half: 0 }
 
   /** Vrai à hauteur d'homme : MapLibre arrêterait alors le décor à 150 m. */
-  closeUp = false
+  private near = false
+  get closeUp() {
+    return this.near
+  }
+  set closeUp(near: boolean) {
+    this.near = near
+    if (this.life) this.life.closeUp = near
+  }
 
   private map: MapLibreMap | null = null
   private renderer: THREE.WebGLRenderer | null = null
@@ -109,9 +118,15 @@ export class SceneLayer implements CustomLayerInterface {
     return [x * cos - z * sin, -x * sin - z * cos, y]
   }
 
-  /** Places des pèlerins affichés, absents en mode allégé. */
-  get people() {
-    return this.detailed ? crowd() : []
+  /** Places des pèlerins assis, dans le plan de la mosquée. */
+  get seated() {
+    return this.life?.seated ?? []
+  }
+
+  /** Fait vivre les abords pendant la promenade. */
+  animate(seconds: number, visitor: LocalPoint) {
+    this.life?.update(seconds, visitor)
+    this.map?.triggerRepaint()
   }
 
   private get detailed() {
@@ -129,8 +144,10 @@ export class SceneLayer implements CustomLayerInterface {
     this.sun.shadow.mapSize.set(SHADOW_MAP_PX, SHADOW_MAP_PX)
     this.sun.shadow.radius = 1.6
 
-    const { mosque, glows, pools } = buildMosque(createMosqueMaterials(this.light), this.detailed)
-    mosque.add(this.glow(glows, '#ffc27a', false), this.glow(pools, '#ffb163', true))
+    const materials = createMosqueMaterials(this.light)
+    const { mosque, glows, pools } = buildMosque(materials)
+    this.life = new Life(materials, this.options.quality)
+    mosque.add(this.life.group, this.glow(glows, '#ffc27a', false), this.glow(pools, '#ffb163', true))
     mosque.rotation.y = MOSQUE_ANGLE
     this.scene.add(this.sky.mesh, createGround(this.light), mosque, this.city, this.sun, this.sun.target, this.ambient)
     this.city.visible = false

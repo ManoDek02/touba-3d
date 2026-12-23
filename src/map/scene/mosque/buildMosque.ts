@@ -12,12 +12,12 @@ import {
 import { toLocal, type LocalPoint } from '../../../domain/geo'
 import type { Glow } from '../glow'
 import { mergeByMaterial } from '../mergeByMaterial'
-import { furniture, pilgrims, steps } from './esplanade'
+import { furniture, steps } from './esplanade'
 import type { MosqueMaterials } from './materials'
 import { dome, kiosk, lampFall, minaret, prism } from './towers'
 import { arcadeBuilding, archedWall, archPane, archTrim, counterClockwise, crenellations, offsetOutline, slab } from './walls'
 
-const PAVING_TOP = 0.35
+export const PAVING_TOP = 0.35
 const FLOOR = 1.5
 const WALL = 11.5
 const ROOF = FLOOR + WALL
@@ -59,7 +59,7 @@ function portal(width: number, height: number, m: MosqueMaterials) {
  * d'OpenStreetMap ; élévations, décors, minarets et coupoles sont restitués
  * d'après photos. Unités : mètres. Axes : x est, y haut, z sud.
  */
-export function buildMosque(m: MosqueMaterials, detailed: boolean) {
+export function buildMosque(m: MosqueMaterials) {
   const mosque = new THREE.Group()
   const outline = counterClockwise(MOSQUE_FOOTPRINT.map((p) => toLocal(p, MOSQUE_ORIGIN, MOSQUE_ANGLE)))
 
@@ -121,13 +121,11 @@ export function buildMosque(m: MosqueMaterials, detailed: boolean) {
   const pools: Glow[] = [
     [0, PAVING_TOP + 0.05, 0, 150, 0.3],
   ]
-  if (detailed) {
-    for (const spot of KIOSKS) mosque.add(place(kiosk(m), spot, PAVING_TOP))
-    const extras = furniture(PAVING_TOP, m)
-    mosque.add(...extras.objects, ...pilgrims(PAVING_TOP, m))
-    glows.push(...extras.glows)
-    pools.push(...extras.pools)
-  }
+  for (const spot of KIOSKS) mosque.add(place(kiosk(m), spot, PAVING_TOP))
+  const extras = furniture(PAVING_TOP, m)
+  mosque.add(...extras.objects)
+  glows.push(...extras.glows)
+  pools.push(...extras.pools)
 
   const model = mergeByMaterial(mosque)
   model.traverse((object) => {

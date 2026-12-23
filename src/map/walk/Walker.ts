@@ -3,12 +3,11 @@ import { MOSQUE_ANGLE, MOSQUE_ORIGIN } from '../../data/mosque'
 import { fromLocal, type LocalPoint } from '../../domain/geo'
 import { HOME, reducedMotion, viewPadding } from '../camera'
 import type { SceneLayer } from '../scene/SceneLayer'
-import { START, START_TARGET, walk } from './area'
+import { groundAt, START, START_TARGET, walk } from './area'
 import { walkInput } from './input'
 import { clampElevation, turn } from './look'
 
-/** Le dallage du parvis, plus la hauteur des yeux. */
-const EYE_M = 0.35 + 1.7
+const EYE_M = 1.7
 const SPEED_M_S = 3.2
 /** Champ de vision proche de l'œil. Celui de la carte, plus étroit, rappelle une longue-vue. */
 const FIELD_OF_VIEW = 58
@@ -50,6 +49,7 @@ export class Walker {
   private spot = START
   private bearing = bearingTo(START, START_TARGET)
   private elevation = 12
+  private ground = groundAt(START)
   private last = performance.now()
   private frame = 0
   private drawn = ''
@@ -141,15 +141,18 @@ export class Walker {
       // Du cap géographique vers le repère de la mosquée.
       const angle = toRad(90 - this.bearing) - MOSQUE_ANGLE
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
-      this.spot = walk(this.spot, [(forward * cos + right * sin) * step, (forward * sin - right * cos) * step], this.scene()?.people)
+      this.spot = walk(this.spot, [(forward * cos + right * sin) * step, (forward * sin - right * cos) * step], this.scene()?.seated)
     }
+    // On monte ou descend la marche du dallage en douceur.
+    this.ground = mix(groundAt(this.spot), this.ground, Math.exp(-seconds * 9))
+    if (!reducedMotion()) this.scene()?.animate(seconds, this.spot)
     this.show(this.eyeAt(now))
     this.frame = requestAnimationFrame(this.tick)
   }
 
   /** L'œil du promeneur, ou un point du vol qui y mène. */
   private eyeAt(now: number): Eye {
-    const eye: Eye = { spot: this.spot, altitude: EYE_M, bearing: this.bearing, elevation: this.elevation, fov: FIELD_OF_VIEW }
+    const eye: Eye = { spot: this.spot, altitude: this.ground + EYE_M, bearing: this.bearing, elevation: this.elevation, fov: FIELD_OF_VIEW }
     const t = reducedMotion() ? 1 : Math.min(1, (now - this.start) / LANDING_MS)
     if (t === 1) return eye
     const ease = t * t * (3 - 2 * t)
@@ -167,7 +170,7 @@ export class Walker {
     const { map } = this
     const scene = this.scene()
     if (scene) scene.closeUp = true
-    // Immobile, on ne redessine rien : la batterie compte pendant un pèlerinage.
+    // Immobile, inutile de recalculer la caméra.
     const wanted = JSON.stringify(eye)
     if (wanted === this.drawn && !map.isMoving()) return
     this.drawn = wanted

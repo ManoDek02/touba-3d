@@ -11,7 +11,7 @@ import { decodeCity, type CityChunk } from './cityData'
 import { CityStream } from './CityStream'
 import { sunDirection } from './lighting'
 import { mergeByMaterial } from './mergeByMaterial'
-import { isFree, isInside } from './mosque/esplanade'
+import { isInside } from './mosque/esplanade'
 import { offsetOutline } from './mosque/walls'
 
 const file = readFileSync('public/data/city.bin')
@@ -94,10 +94,7 @@ it('mergeByMaterial garde la position de chaque exemplaire', () => {
   expect([box.min.x, box.max.x, box.min.y]).toEqual([-0.5, 9.5, 4.5])
 })
 
-it('les pèlerins restent sur le parvis, hors des bâtiments', () => {
-  expect(isFree([60, -30], 2)).toBe(true)
-  expect(isFree([0, 0], 2)).toBe(false)
-  expect(isFree([-87, 0], 2)).toBe(false)
+it('les galeries tiennent sur le parvis', () => {
   expect(GALLERY_LOCAL.every((p) => isInside(p, offsetOutline([...ESPLANADE_LOCAL].reverse(), 1)))).toBe(true)
 })
 

@@ -70,7 +70,9 @@ contexte WebGL de MapLibre. L'itinéraire et les noms de quartiers passent toujo
 
 Ce qui est réel : contours des bâtiments, position des arbres, rues, contours de la mosquée, de
 ses galeries et du parvis. Ce qui est supposé ou décoratif : hauteurs, façades et couleurs des
-maisons, essence des arbres, lampadaires, passants, mobilier du parvis.
+maisons, essence des arbres, lampadaires, passants, mobilier du parvis, et tout
+`src/map/scene/life` (foule, palmiers, étals, véhicules, oiseaux). Étals et véhicules, imaginés,
+n'apparaissent que pendant la promenade, pour ne pas passer pour des repères.
 
 ## Point de retour et rendez-vous
 
