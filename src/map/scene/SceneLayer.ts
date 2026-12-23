@@ -10,7 +10,7 @@ import { CityStream } from './CityStream'
 import { loadCity, type City } from './cityLoader'
 import { createGlows, type Glow } from './glow'
 import { createGround } from './ground'
-import { Life } from './life/Life'
+import { Life, STALL_LAMPS, STALL_POOLS } from './life/Life'
 import { Lighting } from './lighting'
 import { buildMosque } from './mosque/buildMosque'
 import { createMosqueMaterials } from './mosque/materials'
@@ -123,6 +123,11 @@ export class SceneLayer implements CustomLayerInterface {
     return this.life?.seated ?? []
   }
 
+  /** Ce qui fait du bruit autour du visiteur, de 0 à 1. */
+  around(visitor: LocalPoint) {
+    return this.life?.around(visitor) ?? { crowd: 0, traffic: 0 }
+  }
+
   /** Fait vivre les abords pendant la promenade. */
   animate(seconds: number, visitor: LocalPoint) {
     this.life?.update(seconds, visitor)
@@ -147,6 +152,7 @@ export class SceneLayer implements CustomLayerInterface {
     const materials = createMosqueMaterials(this.light)
     const { mosque, glows, pools } = buildMosque(materials)
     this.life = new Life(materials, this.options.quality)
+    this.life.street.add(this.glow(STALL_LAMPS, '#ffd08a', false), this.glow(STALL_POOLS, '#ffb163', true))
     mosque.add(this.life.group, this.glow(glows, '#ffc27a', false), this.glow(pools, '#ffb163', true))
     mosque.rotation.y = MOSQUE_ANGLE
     this.scene.add(this.sky.mesh, createGround(this.light), mosque, this.city, this.sun, this.sun.target, this.ambient)

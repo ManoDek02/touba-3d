@@ -2,11 +2,14 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { LocalPoint } from '../../../domain/geo'
 import { groundAt } from '../../walk/area'
+import { loudness } from '../../walk/sound'
 import { createPlantMaterial, palmGeometry, scatter } from '../city'
+import type { Glow } from '../glow'
 import type { MosqueMaterials } from '../mosque/materials'
 import { createRandom } from '../mosque/textures'
 import { altitudeOf, gather, spotOf, stroll, type Person } from './crowd'
-import { EDGE_PALMS, PARVIS_PALMS, STALLS, VEHICLES } from './layout'
+import { EDGE_PALMS, PARVIS_PALMS, STALLS, VEHICLES, VEHICLE_SIZE } from './layout'
+import { driverAt, fleet, type Driver } from './traffic'
 import { matGeometry, personParts, planterGeometry, stallGeometry, vehicleGeometry, wingGeometry } from './shapes'
 
 const ROBES = ['#ffffff', '#f4efe2', '#2a5ea8', '#1f7a5a', '#7a2f4a', '#e0a13a', '#f0f4f8', '#5b3d8a', '#c8553d', '#26303f']
@@ -22,6 +25,10 @@ interface Bird {
   phase: number
 }
 
+/** Une lampe sous le parasol de chaque étal, allumée le soir, et sa lumière au sol. */
+export const STALL_LAMPS: readonly Glow[] = STALLS.map(([x, y]) => [x, 2.15, -y + Math.sign(y) * 0.5, 2.4, 0.9])
+export const STALL_POOLS: readonly Glow[] = STALLS.map(([x, y]) => [x, 0.22, -y + Math.sign(y) * 1.4, 5.5, 0.75])
+
 /** Un ensemble de personnes dessinées avec les mêmes formes. */
 interface Cast {
   people: Person[]
@@ -35,20 +42,24 @@ interface Cast {
  */
 export class Life {
   readonly group = new THREE.Group()
-  private readonly street = new THREE.Group()
+  /** Décor visible seulement à hauteur d'homme. */
+  readonly street = new THREE.Group()
   private readonly people: Person[]
   private readonly casts: Cast[]
   private readonly shades: THREE.InstancedMesh
+  private readonly traffic: { drivers: Driver[]; mesh: THREE.InstancedMesh; shade: THREE.InstancedMesh }[]
   private readonly birds: Bird[]
   private readonly wings: readonly [THREE.InstancedMesh, THREE.InstancedMesh]
   private readonly dummy = new THREE.Object3D()
   private time = 0
+  private readonly sitting: LocalPoint[]
 
   constructor(m: MosqueMaterials, quality: 'high' | 'low') {
     const plant = createPlantMaterial()
     const random = createRandom(8)
     const { people, mats } = gather(SHARE[quality])
     this.people = people
+    this.sitting = people.filter(({ pose }) => pose === 'seated').map(({ at }) => at)
 
     const pick = (colors: readonly string[]) => new THREE.Color(colors[Math.floor(random() * colors.length)])
     this.casts = [
@@ -90,6 +101,19 @@ export class Life {
       ...VEHICLES.map(({ at, along, kind }, i) => put(vehicleGeometry(kind, i), at, (along ? 0 : Math.PI / 2) + (i % 2) * Math.PI)),
     ]))
 
+    const drivers = fleet()
+    this.traffic = (['car', 'taxi', 'bus'] as const).map((kind) => {
+      const own = drivers.filter((driver) => driver.kind === kind)
+      const [length, width] = VEHICLE_SIZE[kind]
+      const flat = new THREE.PlaneGeometry(length + 0.3, width + 0.4).rotateX(-Math.PI / 2)
+      return {
+        drivers: own,
+        mesh: new THREE.InstancedMesh(vehicleGeometry(kind, 1), plant, own.length),
+        shade: new THREE.InstancedMesh(flat, this.shades.material, own.length),
+      }
+    })
+    this.street.add(...this.traffic.flatMap(({ mesh, shade }) => [mesh, shade]))
+
     this.birds = Array.from({ length: 34 }, (_, i) => {
       const flock = i % 3
       return {
@@ -103,7 +127,7 @@ export class Life {
     this.wings = [wing(1), wing(-1)]
     this.street.add(...this.wings)
     // Leur sphère englobante serait à recalculer à chaque image.
-    for (const mesh of [...this.casts.flatMap(({ meshes }) => meshes), this.shades, ...this.wings]) mesh.frustumCulled = false
+    for (const mesh of [...this.casts.flatMap(({ meshes }) => meshes), this.shades, ...this.wings, ...this.traffic.flatMap(({ mesh, shade }) => [mesh, shade])]) mesh.frustumCulled = false
 
     this.street.visible = false
     this.group.add(this.street)
@@ -112,7 +136,7 @@ export class Life {
 
   /** Personnes assises, que l'on contourne ; les autres s'écartent. */
   get seated(): LocalPoint[] {
-    return this.people.filter(({ pose }) => pose === 'seated').map(({ at }) => at)
+    return this.sitting
   }
 
   /** Vrai à hauteur d'homme, quand le décor de rue est visible. */
@@ -120,8 +144,15 @@ export class Life {
     this.street.visible = closeUp
   }
 
+  /** Ce qui fait du bruit autour du visiteur, de 0 à 1. */
+  around(visitor: LocalPoint) {
+    const cars = this.traffic.flatMap(({ drivers }) => drivers.map((driver) => driverAt(driver).at))
+    return { crowd: loudness(visitor, this.people.map(({ at }) => at), 5, 14), traffic: loudness(visitor, cars, 14, 1.2) }
+  }
+
   update(seconds: number, visitor: LocalPoint) {
     this.time += seconds
+    for (const { drivers } of this.traffic) for (const driver of drivers) driver.travelled += driver.speed * seconds
     stroll(this.people, seconds, visitor)
     this.pose()
   }
@@ -149,6 +180,22 @@ export class Life {
       for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true
     }
     this.shades.instanceMatrix.needsUpdate = true
+
+    for (const { drivers, mesh, shade } of this.traffic) {
+      drivers.forEach((driver, i) => {
+        const { at, heading, size } = driverAt(driver)
+        dummy.position.set(at[0], 0, -at[1])
+        dummy.rotation.set(0, heading, 0)
+        dummy.scale.setScalar(Math.max(0.001, size))
+        dummy.updateMatrix()
+        mesh.setMatrixAt(i, dummy.matrix)
+        dummy.position.y = 0.05
+        dummy.updateMatrix()
+        shade.setMatrixAt(i, dummy.matrix)
+      })
+      mesh.instanceMatrix.needsUpdate = true
+      shade.instanceMatrix.needsUpdate = true
+    }
 
     this.birds.forEach(({ center, radius, speed, phase }, i) => {
       const angle = this.time * speed + phase

@@ -5,9 +5,11 @@ import { MOSQUE_ANGLE } from '../../data/mosque'
 import { decodeCity } from '../scene/cityData'
 import { gather, spotOf, stroll } from '../scene/life/crowd'
 import { EDGE_PALMS, STALLS, VEHICLES } from '../scene/life/layout'
+import { driverAt, fleet } from '../scene/life/traffic'
 import { isInside } from '../scene/mosque/esplanade'
 import { canStand, START, walk } from './area'
 import { phoneLook, turn } from './look'
+import { isFootfall, loudness } from './sound'
 
 describe('le parvis', () => {
   it('laisse démarrer la promenade et ferme les bâtiments', () => {
@@ -50,6 +52,7 @@ describe('les abords', () => {
   it('ne placent rien, ni personne, dans une vraie maison', () => {
     expect(houses.length).toBeGreaterThan(10)
     const spots: LocalPoint[] = [...EDGE_PALMS, ...STALLS, ...VEHICLES.map(({ at }) => at)]
+    for (let travelled = 0; travelled < 1500; travelled += 4) for (const driver of fleet().slice(0, 2)) spots.push(driverAt({ ...driver, travelled }).at)
     for (let x = -100; x <= 102; x += 2) for (let y = -84; y <= 86; y += 2) if (canStand([x, y])) spots.push([x, y])
     // La ville réelle a un petit bâtiment sur le parvis lui-même : on le garde à part.
     const outside = houses.filter((ring) => !ring.some(([x, y]) => x > 15 && x < 50 && y > 40 && y < 60))
@@ -66,6 +69,16 @@ describe('les abords', () => {
       for (const { at, route } of people) if (route) expect(isNearlyClear(at), String(at)).toBe(true)
     }
   })
+  it('ne font marcher personne sur les nattes', () => {
+    const { people, mats } = gather(1)
+    expect(mats.length).toBeGreaterThan(8)
+    for (let i = 0; i < 60; i++) {
+      stroll(people, 1, [1000, 1000])
+      for (const { at, pose } of people) {
+        if (pose !== 'seated') expect(mats.every((mat) => Math.hypot(at[0] - mat.at[0], at[1] - mat.at[1]) > 2.4), String(at)).toBe(true)
+      }
+    }
+  })
   it('laissent passer le visiteur, puis reprennent leur place', () => {
     const { people } = gather(0.3)
     const person = people.find(({ pose, at: [x, y] }) => pose === 'standing' && canStand([x + 2.5, y]) && canStand([x + 1, y]))!
@@ -74,6 +87,41 @@ describe('les abords', () => {
     expect(Math.hypot(spotOf(person)[0] - visitor[0], spotOf(person)[1] - visitor[1])).toBeCloseTo(2, 1)
     for (let i = 0; i < 20; i++) stroll(people, 0.1, [1000, 1000])
     expect(Math.hypot(...person.aside)).toBeLessThan(0.05)
+  })
+})
+
+describe('la circulation', () => {
+  it('suit la rue sans toucher le parvis ni ses étals', () => {
+    for (const driver of fleet()) {
+      for (let meters = 0; meters < 1500; meters += 5) {
+        const { at } = driverAt({ ...driver, travelled: meters })
+        expect(canStand(at), String(at)).toBe(false)
+        for (const [x, y] of STALLS) expect(Math.hypot(at[0] - x, at[1] - y)).toBeGreaterThan(5)
+      }
+    }
+  })
+  it('garde ses distances', () => {
+    const drivers = fleet()
+    for (let i = 0; i < 400; i++) {
+      for (const driver of drivers) driver.travelled += driver.speed
+      const spots = drivers.map(driverAt).filter(({ size }) => size === 1)
+      spots.forEach(({ at: a }, k) => {
+        for (const { at: b } of spots.slice(k + 1)) expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(2.5)
+      })
+    }
+  })
+})
+
+describe('le son', () => {
+  it('compte un pas par enjambée', () => {
+    let steps = 0
+    for (let i = 0; i < 1000; i++) if (isFootfall(i * 0.01, (i + 1) * 0.01)) steps++
+    expect(steps).toBe(12)
+  })
+  it('monte près des gens et reste borné', () => {
+    expect(loudness([0, 0], [[100, 0]], 5, 1)).toBeLessThan(0.01)
+    expect(loudness([0, 0], [[1, 0]], 5, 1)).toBeGreaterThan(0.9)
+    expect(loudness([0, 0], new Array(50).fill([1, 0]), 5, 1)).toBe(1)
   })
 })
 

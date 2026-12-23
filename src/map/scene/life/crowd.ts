@@ -26,6 +26,8 @@ export interface Mat {
 /** Espace que chacun laisse au visiteur : plus près, une tête boucherait la vue. */
 const ROOM_M = 2
 const CLEAR_START_M = 5
+/** Du centre d'une natte à son coin, plus la largeur d'une personne. */
+const OFF_MAT_M = 2.8
 
 const isRoomy = ([x, y]: LocalPoint, margin: number) =>
   Math.hypot(x - START[0], y - START[1]) > CLEAR_START_M &&
@@ -43,10 +45,11 @@ export function gather(share: number): { people: Person[]; mats: Mat[] } {
     if (zone < 0.6) return [48 + random() * 50, -78 + random() * 160]
     return [-92 + random() * 145, -78 + random() * 160]
   }
-  const spot = (margin: number) => {
+  const isOffMats = ([x, y]: LocalPoint, gap: number) => mats.every(({ at }) => Math.hypot(x - at[0], y - at[1]) > gap)
+  const spot = (margin: number, gap: number) => {
     for (let tries = 0; tries < 200; tries++) {
       const point = anywhere()
-      if (isRoomy(point, margin)) return point
+      if (isRoomy(point, margin) && isOffMats(point, gap)) return point
     }
     return null
   }
@@ -64,31 +67,10 @@ export function gather(share: number): { people: Person[]; mats: Mat[] } {
     }
   }
 
-  for (let i = 0; i < 170 * share; i++) {
-    const from = spot(0.6)
-    if (!from) continue
-    const angle = random() * Math.PI * 2
-    const side = angle + Math.PI / 2
-    // Un second marcheur va souvent à côté du premier : le passage doit être libre pour tous.
-    const starts = Array.from({ length: random() < 0.45 ? 2 : 1 }, (_, k): LocalPoint => [
-      from[0] + Math.cos(side) * k * 0.75, from[1] + Math.sin(side) * k * 0.75,
-    ])
-    const isOpen = (meters: number) =>
-      starts.every(([x, y]) => canStand([x + Math.cos(angle) * meters, y + Math.sin(angle) * meters]))
-    let length = 0
-    while (length < 48 && [0, 0.2, 0.4, 0.6, 0.8, 1].every((part) => isOpen(length + part))) length++
-    if (length < 8) continue
-    const speed = 0.8 + random() * 0.6
-    const travelled = random() * length * 2
-    for (const start of starts) {
-      people.push({ at: start, heading: angle, pose: 'walking', size: size(), aside: [0, 0], route: { from: start, length, angle, speed, travelled } })
-    }
-  }
-
   const circle = (count: number, seated: boolean) => {
     for (let i = 0; i < count; i++) {
-      const center = spot(seated ? 1.8 : 1.4)
-      if (!center) continue
+      const center = seated ? spot(1.8, 2 * OFF_MAT_M) : spot(1.4, OFF_MAT_M + 1)
+      if (!center || (seated && STALLS.some(([x, y]) => Math.hypot(x - center[0], y - center[1]) < 6))) continue
       const members = seated ? 3 + Math.floor(random() * 3) : 2 + Math.floor(random() * 4)
       const radius = seated ? 1.05 : 0.5 + members * 0.09
       const turn = random() * Math.PI
@@ -106,8 +88,33 @@ export function gather(share: number): { people: Person[]; mats: Mat[] } {
       }
     }
   }
-  circle(60 * share, false)
+  // Les nattes d'abord : personne ne marche dessus ensuite.
   circle(18 * share, true)
+  circle(60 * share, false)
+
+  for (let i = 0; i < 170 * share; i++) {
+    const from = spot(0.6, OFF_MAT_M)
+    if (!from) continue
+    const angle = random() * Math.PI * 2
+    const side = angle + Math.PI / 2
+    // Un second marcheur va souvent à côté du premier : le passage doit être libre pour tous.
+    const starts = Array.from({ length: random() < 0.45 ? 2 : 1 }, (_, k): LocalPoint => [
+      from[0] + Math.cos(side) * k * 0.75, from[1] + Math.sin(side) * k * 0.75,
+    ])
+    const isOpen = (meters: number) =>
+      starts.every(([x, y]) => {
+        const point: LocalPoint = [x + Math.cos(angle) * meters, y + Math.sin(angle) * meters]
+        return canStand(point) && isOffMats(point, OFF_MAT_M)
+      })
+    let length = 0
+    while (length < 48 && [0, 0.2, 0.4, 0.6, 0.8, 1].every((part) => isOpen(length + part))) length++
+    if (length < 8) continue
+    const speed = 0.8 + random() * 0.6
+    const travelled = random() * length * 2
+    for (const start of starts) {
+      people.push({ at: start, heading: angle, pose: 'walking', size: size(), aside: [0, 0], route: { from: start, length, angle, speed, travelled } })
+    }
+  }
   for (const person of people) place(person, 0)
   return { people, mats }
 }

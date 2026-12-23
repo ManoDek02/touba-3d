@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { canFollowPhone, followPhone, walkInput } from '../map/walk/input'
+import { startSound } from '../map/walk/sound'
 import { useAppStore } from '../state/store'
 import { Icon } from './icons'
 import { MoodPicker } from './MoodPicker'
@@ -41,6 +42,8 @@ type Following = 'off' | 'on' | 'refused'
 export function WalkBar() {
   const stopWalk = useAppStore((state) => state.stopWalk)
   const [following, setFollowing] = useState<Following>('off')
+  const silence = useRef<(() => void) | null>(null)
+  const [sound, setSound] = useState(false)
   const release = useRef<(() => void) | null>(null)
   const mounted = useRef(true)
   const touch = window.matchMedia('(pointer: coarse)').matches
@@ -55,8 +58,19 @@ export function WalkBar() {
       mounted.current = false
       window.removeEventListener('keydown', onKey)
       release.current?.()
+      silence.current?.()
     }
   }, [stopWalk])
+
+  const toggleSound = () => {
+    if (silence.current) {
+      silence.current()
+      silence.current = null
+    } else {
+      silence.current = startSound()
+    }
+    setSound(silence.current !== null)
+  }
 
   const toggle = async () => {
     if (release.current) {
@@ -85,6 +99,9 @@ export function WalkBar() {
         </p>
         <div className="walk-controls">
           <MoodPicker />
+          <button type="button" className="round" aria-pressed={sound} aria-label="Son d’ambiance" title="Son d’ambiance" onClick={toggleSound}>
+            <Icon name="sound" />
+          </button>
           {canFollowPhone() && (
             <button type="button" className="round" aria-pressed={following === 'on'} aria-label="Regarder en bougeant le téléphone" title="Regarder en bougeant le téléphone" onClick={() => void toggle()}>
               <Icon name="phone" />

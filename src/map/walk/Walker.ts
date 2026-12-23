@@ -6,6 +6,7 @@ import type { SceneLayer } from '../scene/SceneLayer'
 import { groundAt, START, START_TARGET, walk } from './area'
 import { walkInput } from './input'
 import { clampElevation, turn } from './look'
+import { isFootfall, walkSound } from './sound'
 
 const EYE_M = 1.7
 const SPEED_M_S = 3.2
@@ -50,6 +51,8 @@ export class Walker {
   private bearing = bearingTo(START, START_TARGET)
   private elevation = 12
   private ground = groundAt(START)
+  /** Distance parcourue, qui rythme les pas. */
+  private walked = 0
   private last = performance.now()
   private frame = 0
   private drawn = ''
@@ -136,6 +139,7 @@ export class Walker {
       forward += KEYS[code][1]
     }
     const effort = Math.hypot(right, forward)
+    const [before, walked] = [this.spot, this.walked]
     if (effort > 0) {
       const step = (SPEED_M_S * seconds) / Math.max(1, effort)
       // Du cap géographique vers le repère de la mosquée.
@@ -143,9 +147,14 @@ export class Walker {
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
       this.spot = walk(this.spot, [(forward * cos + right * sin) * step, (forward * sin - right * cos) * step], this.scene()?.seated)
     }
+    this.walked += Math.hypot(this.spot[0] - before[0], this.spot[1] - before[1])
+    const scene = this.scene()
+    if (walkSound.isOn && scene) {
+      walkSound.hear({ step: isFootfall(walked, this.walked), onPaving: groundAt(this.spot) > 0, ...scene.around(this.spot) })
+    }
     // On monte ou descend la marche du dallage en douceur.
     this.ground = mix(groundAt(this.spot), this.ground, Math.exp(-seconds * 9))
-    if (!reducedMotion()) this.scene()?.animate(seconds, this.spot)
+    if (!reducedMotion()) scene?.animate(seconds, this.spot)
     this.show(this.eyeAt(now))
     this.frame = requestAnimationFrame(this.tick)
   }

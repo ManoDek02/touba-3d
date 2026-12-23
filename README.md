@@ -65,6 +65,9 @@ contexte WebGL de MapLibre. L'itinéraire et les noms de quartiers passent toujo
 - **Promenade sur le parvis** : `src/map/walk`. `Walker` pose la caméra à hauteur d'yeux, `area.ts`
   dit où l'on peut marcher, `look.ts` traduit les mouvements du téléphone. MapLibre n'y dessine que
   les rues, et `SceneLayer.closeUp` prolonge le décor au-delà de ses 150 m.
+- **Son de la promenade** : `src/map/walk/sound.ts`, coupé au départ. Vent, pas, brouhaha et moteurs
+  sont synthétisés sur l'appareil : aucun fichier, aucun son religieux, aucun mot reconnaissable.
+- **Circulation** : `src/map/scene/life/traffic.ts` suit le tracé des vraies rues ; les véhicules sont imaginés.
 - **Visites guidées** : `src/data/tour.ts` en définit deux ; en ajouter une suffit à l'afficher.
 - **Déboguer** : `window.touba` donne la carte et la scène, en développement seulement.
 
