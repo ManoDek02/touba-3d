@@ -31,14 +31,19 @@ addProtocol('pmtiles', tileProtocol.tile)
 /** Au-delà de cette durée médiane par image, on passe à l'affichage allégé. */
 const SLOW_FRAME_MS = 48
 const TOUR_STEP_MS = 11_000
+/** Attente maximale de la mosquée avant de montrer la carte sans elle. */
+const SCENE_PATIENCE_MS = 4000
 
-/** (Ré)installe la scène 3D, par exemple quand le niveau de qualité change. */
+/** Installe la scène 3D. Quand la qualité change, l'ancienne reste visible jusqu'à ce que la nouvelle soit prête. */
 function installScene(map: MapLibreMap, mood: Mood, quality: Quality): SceneLayer {
-  if (map.getLayer('scene-3d')) map.removeLayer('scene-3d')
-  map.setLayoutProperty(SIMPLE_BUILDINGS, 'visibility', 'visible')
+  const previous = map.getLayersOrder().filter((id) => id.startsWith('scene-3d'))
   const scene = new SceneLayer({
     mood,
     quality,
+    onReady: () => {
+      for (const id of previous) if (map.getLayer(id)) map.removeLayer(id)
+      map.setLayoutProperty(SIMPLE_BUILDINGS, 'visibility', 'visible')
+    },
     onCityReady: () => map.setLayoutProperty(SIMPLE_BUILDINGS, 'visibility', 'none'),
   })
   map.addLayer(scene, FIRST_LAYER_ABOVE_SCENE)
@@ -181,20 +186,32 @@ export function MapView({ onReady }: { onReady: () => void }) {
     mapRef.current = map
 
     let stopMeasure = () => {}
-    map.once('load', () => {
+    let removed = false
+    // La scène se prépare pendant que la carte se charge.
+    map.once('style.load', () => {
+      const { mood, quality } = useAppStore.getState()
+      sceneRef.current = installScene(map, mood, quality)
+    })
+    map.once('load', async () => {
+      const patience = new Promise((resolve) => setTimeout(resolve, SCENE_PATIENCE_MS))
+      await Promise.race([sceneRef.current?.ready, patience])
+      if (removed) return
       const state = useAppStore.getState()
-      sceneRef.current = installScene(map, state.mood, state.quality)
       // Le visiteur a pu changer d'ambiance pendant le chargement.
       paintMood(map, state.mood)
       drawRoute(map)
       readyRef.current()
+      performance.mark('carte-visible')
+      void sceneRef.current?.complete.then(() => {
+        if (removed) return
+        stopMeasure = measureFrames(map, (median) => {
+          if (median > SLOW_FRAME_MS && savedQuality() === null) setQuality('low')
+        })
+      })
       if (!intro) return
       // Un rendez-vous reçu ou un geste rapide du visiteur passe avant le survol.
       if (state.incoming || state.draft || state.selectedId) return
       flyIn(map)
-      stopMeasure = measureFrames(map, 5000, (median) => {
-        if (median > SLOW_FRAME_MS && savedQuality() === null) setQuality('low')
-      })
     })
 
     // Pendant le placement d'un repère, toucher un lieu y pose le repère.
@@ -209,6 +226,7 @@ export function MapView({ onReady }: { onReady: () => void }) {
     for (const place of PLACES) current.set(place.id, createMarker(place, pick).addTo(map))
 
     return () => {
+      removed = true
       stopMeasure()
       sceneRef.current = null
       current.clear()

@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { CHUNK_M, type CityChunk, type Point } from './cityData'
 
-/** Temps accordé à la construction entre deux images. */
-const BUILD_BUDGET_MS = 6
+/** Blocs préparés ensemble. Peu nombreux, pour suivre vite un visiteur qui se déplace. */
+const BATCH = 4
 /** Un bloc n'est libéré qu'un peu plus loin que le rayon : sinon, il clignoterait à la limite. */
 const KEEP_MARGIN_M = CHUNK_M * 2
 /** Une fois cette distance construite, la ville est présentable : le reste arrive au loin. */
@@ -20,11 +20,11 @@ export class CityStream {
   private stopped = false
 
   private readonly chunks: readonly CityChunk[]
-  private readonly build: (chunk: CityChunk) => THREE.Group
+  private readonly build: (chunk: CityChunk) => Promise<THREE.Group>
   private readonly onProgress: (state: 'partial' | 'near' | 'settled') => void
 
   /** `onProgress` : un lot est construit, les alentours immédiats sont prêts, ou tout l'est. */
-  constructor(chunks: readonly CityChunk[], build: (chunk: CityChunk) => THREE.Group, onProgress: CityStream['onProgress']) {
+  constructor(chunks: readonly CityChunk[], build: (chunk: CityChunk) => Promise<THREE.Group>, onProgress: CityStream['onProgress']) {
     this.chunks = chunks
     this.build = build
     this.onProgress = onProgress
@@ -40,17 +40,18 @@ export class CityStream {
     if (!moved && Math.abs(radius - this.radius) < CHUNK_M / 2) return
     this.center = center
     this.radius = radius
-    void this.run()
+    this.run().catch((error: unknown) => {
+      this.running = false
+      console.warn('Une partie de la ville n’a pas pu être construite.', error)
+    })
   }
 
-  private next(): CityChunk | undefined {
-    let best: CityChunk | undefined
-    let shortest = this.radius
-    for (const chunk of this.chunks) {
-      const d = distance(chunk.center, this.center)
-      if (d < shortest && !this.built.has(chunk)) [best, shortest] = [chunk, d]
-    }
-    return best
+  /** Les blocs manquants les plus proches. */
+  private next(): CityChunk[] {
+    return this.chunks
+      .filter((chunk) => !this.built.has(chunk) && distance(chunk.center, this.center) < this.radius)
+      .sort((a, b) => distance(a.center, this.center) - distance(b.center, this.center))
+      .slice(0, BATCH)
   }
 
   private release() {
@@ -65,19 +66,19 @@ export class CityStream {
   private async run() {
     if (this.running) return
     this.running = true
-    for (let chunk = this.next(); chunk && !this.stopped; chunk = this.next()) {
-      const start = performance.now()
-      for (; chunk && performance.now() - start < BUILD_BUDGET_MS; chunk = this.next()) {
-        const group = this.build(chunk)
-        this.built.set(chunk, group)
-        this.group.add(group)
+    // La vue peut bouger pendant l'attente : chaque lot repart de la nouvelle position.
+    for (let batch = this.next(); batch.length > 0; batch = this.next()) {
+      const groups = await Promise.all(batch.map(this.build))
+      if (this.stopped) {
+        groups.forEach(disposeChunk)
+        return
       }
-      this.onProgress(chunk && distance(chunk.center, this.center) < NEAR_M ? 'partial' : 'near')
-      // La vue peut bouger pendant cette pause : le tour suivant repart de la nouvelle position.
-      await new Promise((resolve) => setTimeout(resolve))
+      batch.forEach((chunk, i) => this.built.set(chunk, groups[i]))
+      this.group.add(...groups)
+      const [nearest] = this.next()
+      this.onProgress(nearest && distance(nearest.center, this.center) < NEAR_M ? 'partial' : 'near')
     }
     this.running = false
-    if (this.stopped) return
     this.release()
     this.onProgress('settled')
   }

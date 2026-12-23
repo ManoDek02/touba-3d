@@ -44,24 +44,23 @@ export function flyIn(map: MapLibreMap) {
   })
 }
 
-/** Mesure la fluidité pendant `ms` d'animation ; `report` reçoit la durée médiane d'une image. */
-export function measureFrames(map: MapLibreMap, ms: number, report: (median: number) => void) {
+const SAMPLE_FRAMES = 60
+/** Au-delà, la carte était simplement immobile ou l'onglet caché : ce n'est pas une image lente. */
+const PAUSE_MS = 1000
+
+/** Mesure la fluidité dès que la carte bouge ; `report` reçoit la durée médiane d'une image. */
+export function measureFrames(map: Pick<MapLibreMap, 'on' | 'off'>, report: (median: number) => void) {
   const frames: number[] = []
   let last = performance.now()
+  const stop = () => void map.off('render', onRender)
   const onRender = () => {
     const now = performance.now()
-    frames.push(now - last)
+    if (now - last < PAUSE_MS) frames.push(now - last)
     last = now
+    if (frames.length < SAMPLE_FRAMES) return
+    stop()
+    report(frames.sort((a, b) => a - b)[SAMPLE_FRAMES / 2])
   }
   map.on('render', onRender)
-  const timer = setTimeout(() => {
-    map.off('render', onRender)
-    // Un onglet en arrière-plan ralentit tout : la mesure n'aurait aucun sens.
-    if (document.hidden || frames.length < 15) return
-    report(frames.sort((a, b) => a - b)[Math.floor(frames.length / 2)])
-  }, ms)
-  return () => {
-    clearTimeout(timer)
-    map.off('render', onRender)
-  }
+  return stop
 }

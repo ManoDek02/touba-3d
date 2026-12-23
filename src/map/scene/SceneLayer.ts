@@ -6,7 +6,7 @@ import type { Mood } from '../../domain/mood'
 import type { Quality } from '../../domain/quality'
 import { createCityKit } from './city'
 import { CityStream } from './CityStream'
-import { decodeCity, type CityChunk } from './cityData'
+import { loadCity, type City } from './cityLoader'
 import { createGlows, type Glow } from './glow'
 import { createGround } from './ground'
 import { Lighting } from './lighting'
@@ -21,24 +21,13 @@ const CITY_RADIUS = { high: [2.2, 3200, 5000], low: [1.2, 900, 1800] } as const
 /** Zooms entre lesquels les bâtiments sortent de terre. */
 const CITY_RISE = [13.6, 14.6] as const
 
-let cityRequest: Promise<CityChunk[]> | null = null
-function loadCity() {
-  cityRequest ??= fetch(`${import.meta.env.BASE_URL}data/city.bin`)
-    .then((response) => {
-      if (!response.ok) throw new Error(`city.bin : ${response.status}`)
-      return response.arrayBuffer()
-    })
-    .then(decodeCity)
-    .catch((error: unknown) => {
-      cityRequest = null // Permet de réessayer.
-      throw error
-    })
-  return cityRequest
-}
+let created = 0
 
 interface Options {
   mood: Mood
   quality: Quality
+  /** La scène va se dessiner : celle qu'elle remplace peut disparaître. */
+  onReady: () => void
   /** La ville détaillée est prête : la carte peut masquer ses blocs simples. */
   onCityReady: () => void
 }
@@ -49,7 +38,7 @@ interface Options {
  * Repère : mètres depuis la mosquée, x vers l'est, y vers le haut, z vers le sud.
  */
 export class SceneLayer implements CustomLayerInterface {
-  readonly id = 'scene-3d'
+  readonly id = `scene-3d-${++created}`
   readonly type = 'custom'
   readonly renderingMode = '3d'
 
@@ -79,6 +68,14 @@ export class SceneLayer implements CustomLayerInterface {
   private moodStart = -Infinity
   private lastFrame = 0
   private removed = false
+  private compiled = false
+  private cityBuilt = false
+  /** Tenue dès que la mosquée peut s'afficher sans figer l'écran. */
+  readonly ready: Promise<void>
+  private markReady = () => {}
+  /** Tenue quand toute la ville est construite : on peut alors juger la fluidité. */
+  readonly complete: Promise<void>
+  private markComplete = () => {}
 
   constructor(options: Options) {
     this.options = options
@@ -86,6 +83,8 @@ export class SceneLayer implements CustomLayerInterface {
     this.light = new Lighting(options.mood)
     this.sky = createSky(this.light)
     this.scene.fog = this.fog
+    this.ready = new Promise((resolve) => (this.markReady = resolve))
+    this.complete = new Promise((resolve) => (this.markComplete = resolve))
   }
 
   private get detailed() {
@@ -108,7 +107,27 @@ export class SceneLayer implements CustomLayerInterface {
     mosque.rotation.y = MOSQUE_ANGLE
     this.scene.add(this.sky.mesh, createGround(this.light), mosque, this.city, this.sun, this.sun.target, this.ambient)
     this.city.visible = false
-    void this.startCity()
+    void this.prepare()
+  }
+
+  /**
+   * La carte graphique met plusieurs secondes à préparer nos effets. On le fait
+   * en arrière-plan et on ne dessine rien avant : la page reste ainsi fluide.
+   */
+  private async prepare() {
+    const kit = createCityKit(this.light)
+    this.city.add(kit.sample)
+    const loading = this.startCity(kit.build)
+    await this.renderer!.compileAsync(this.scene, this.camera)
+    this.city.remove(kit.sample)
+    if (this.removed) return
+    this.compiled = true
+    performance.mark('mosquee-prete')
+    this.options.onReady()
+    this.markReady()
+    this.revealCity()
+    this.map?.triggerRepaint()
+    await loading
   }
 
   setMood(mood: Mood, animate: boolean) {
@@ -125,21 +144,23 @@ export class SceneLayer implements CustomLayerInterface {
     return mesh
   }
 
-  private async startCity() {
-    let chunks: CityChunk[]
+  private async startCity(toGroup: ReturnType<typeof createCityKit>['build']) {
+    let city: City
     try {
-      chunks = await loadCity()
+      city = await loadCity()
     } catch (error) {
       console.warn('Ville détaillée indisponible, la version simple reste affichée.', error)
       return
     }
     if (this.removed) return
     let shaded = false
-    this.stream = new CityStream(chunks, createCityKit(this.light), (state) => {
-      if (!this.city.visible && state !== 'partial') {
-        this.city.visible = true
-        this.options.onCityReady()
+    this.stream = new CityStream(city.chunks, async (chunk) => toGroup(await city.build(chunk)), (state) => {
+      if (state === 'settled') {
+        performance.mark('ville-complete')
+        this.markComplete()
       }
+      this.cityBuilt ||= state !== 'partial'
+      this.revealCity()
       // Les ombres coûtent cher : on ne les refait qu'une fois tout en place.
       if (state !== 'partial' && (state === 'settled' || !shaded)) this.shadowArea.half = 0
       shaded ||= state !== 'partial'
@@ -147,13 +168,22 @@ export class SceneLayer implements CustomLayerInterface {
     })
     this.city.add(this.stream.group)
     if (this.detailed) {
-      const lamps = chunks.flatMap((chunk) => chunk.lamps)
+      const lamps = city.chunks.flatMap((chunk) => chunk.lamps)
       this.scene.add(
         this.glow(lamps.map(([x, y]): Glow => [x, 0.25, -y, 17, 0.42]), '#ff9d45', true),
         this.glow(lamps.map(([x, y]): Glow => [x, 7, -y, 3, 0.85]), '#ffc889', false),
       )
     }
     this.map?.triggerRepaint()
+  }
+
+  /** Remplace les blocs simples de la carte, une fois maisons et effets prêts tous les deux. */
+  private revealCity() {
+    if (this.city.visible || !this.cityBuilt || !this.compiled || this.removed) return
+    performance.mark('ville-visible')
+    this.city.visible = true
+    this.shadowArea.half = 0
+    this.options.onCityReady()
   }
 
   private updateLight() {
@@ -223,6 +253,7 @@ export class SceneLayer implements CustomLayerInterface {
     const [reach, min, max] = CITY_RADIUS[this.options.quality]
     // De très haut, les bâtiments sont à plat : inutile d'en construire davantage.
     if (map.getZoom() > CITY_RISE[0] - 0.4) this.stream?.moveTo([x, -z], THREE.MathUtils.clamp(distance * reach, min, max))
+    if (!this.compiled) return
 
     const rise = THREE.MathUtils.smoothstep(map.getZoom(), ...CITY_RISE)
     this.city.scale.y = Math.max(rise, 0.001)

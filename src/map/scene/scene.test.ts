@@ -5,7 +5,8 @@ import { ESPLANADE_LOCAL, GALLERY_LOCAL, MOSQUE_FOOTPRINT, MOSQUE_ORIGIN } from 
 import { PLACES } from '../../data/places'
 import { toLocal } from '../../domain/geo'
 import { buildStyle, FIRST_LAYER_ABOVE_SCENE } from '../style'
-import { buildingGeometry, guessHeight } from './buildingGeometry'
+import { buildingArrays, guessHeight } from './buildingGeometry'
+import { toGeometry } from './city'
 import { decodeCity, type CityChunk } from './cityData'
 import { CityStream } from './CityStream'
 import { sunDirection } from './lighting'
@@ -41,17 +42,20 @@ describe('city.bin', () => {
   })
   it('donne des géométries valides, même pour le bloc le plus dense', () => {
     const densest = city.reduce((a, b) => (b.buildings.length > a.buildings.length ? b : a))
-    const geometry = buildingGeometry(densest.buildings)
-    const position = geometry.getAttribute('position').array
+    const { position, index, sphere: [x, y, z, radius] } = buildingArrays(densest.buildings)
     expect(position.every(Number.isFinite)).toBe(true)
-    expect(Math.max(...geometry.index!.array.slice(0, 60_000))).toBeLessThan(position.length / 3)
+    expect(index.reduce((a, b) => Math.max(a, b))).toBeLessThan(position.length / 3)
+    // Hors de cette sphère, un mur disparaîtrait de l'écran.
+    for (let i = 0; i < position.length; i += 3) {
+      if (Math.hypot(position[i] - x, position[i + 1] - y, position[i + 2] - z) > radius + 0.01) expect.fail('point hors de la sphère')
+    }
   })
 })
 
 describe('buildingGeometry', () => {
   const square = [[0, 0], [10, 0], [10, 10], [0, 10]] as const
   it('oriente les murs vers l’extérieur et le toit vers le haut', () => {
-    const geometry = buildingGeometry([square])
+    const geometry = toGeometry(buildingArrays([square]))
     const [p, n, index] = [geometry.getAttribute('position'), geometry.getAttribute('normal'), geometry.index!]
     for (let i = 0; i < index.count; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(p, index.getX(i + k)))
@@ -114,7 +118,7 @@ describe('CityStream', () => {
     const order: number[] = []
     const states: string[] = []
     const hooks: { onSettled?: () => void } = {}
-    const stream = new CityStream(line, (chunk) => {
+    const stream = new CityStream(line, async (chunk) => {
       order.push(chunk.center[0])
       return new THREE.Group()
     }, (state) => {

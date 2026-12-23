@@ -56,8 +56,12 @@ contexte WebGL de MapLibre. L'itinéraire et les noms de quartiers passent toujo
 
 - **Ambiances** : une ligne par moment de la journée dans `lighting.ts` (scène) et `style.ts`
   (carte). Celle d'ouverture suit l'heure de Touba.
-- **Affichage détaillé ou allégé** : choisi selon l'appareil, corrigé si le survol d'ouverture
-  est trop lent, et réglable en bas de la liste des lieux.
+- **Ouverture** : la carte graphique prépare les effets en arrière-plan (`SceneLayer.prepare`) et
+  `cityWorker.ts` construit les maisons sur un second fil. Chaque effet différent coûte environ
+  0,3 s : les matières de la mosquée partagent donc le même. Les repères `mosquee-prete`,
+  `carte-visible`, `ville-visible` et `ville-complete` se lisent dans l'onglet Performance.
+- **Affichage détaillé ou allégé** : choisi selon l'appareil, corrigé si la carte manque
+  de fluidité une fois la ville construite, et réglable en bas de la liste des lieux.
 - **Visites guidées** : `src/data/tour.ts` en définit deux ; en ajouter une suffit à l'afficher.
 - **Déboguer** : `window.touba` donne la carte et la scène, en développement seulement.
 

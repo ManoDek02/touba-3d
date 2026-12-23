@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { buildingGeometry, seedOf } from './buildingGeometry'
-import type { CityChunk, Point } from './cityData'
+import { buildingArrays, seedOf, type BuildingArrays } from './buildingGeometry'
+import type { Point } from './cityData'
+import type { ChunkContent } from './cityWorker'
 import type { Lighting } from './lighting'
 import { NOISE_GLSL, patch } from './shaderPatches'
 
@@ -144,17 +145,28 @@ export function scatter(points: readonly Point[], geometry: THREE.BufferGeometry
   return mesh
 }
 
+export function toGeometry({ position, normal, wall, kind, index, sphere }: BuildingArrays) {
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true))
+  geometry.setAttribute('aWall', new THREE.BufferAttribute(wall, 2))
+  geometry.setAttribute('aKind', new THREE.BufferAttribute(kind, 2))
+  geometry.setIndex(new THREE.BufferAttribute(index, 1))
+  const [x, y, z, radius] = sphere
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), radius)
+  return geometry
+}
+
 /** Matériaux et géométries communs à tous les blocs de la ville. */
 export function createCityKit(light: Lighting) {
   const building = createBuildingMaterial(light)
   const plant = createPlantMaterial()
   const tree = treeGeometry()
   const palm = palmGeometry()
-  return (chunk: CityChunk): THREE.Group => {
+  const build = ({ buildings, trees }: ChunkContent): THREE.Group => {
     const group = new THREE.Group()
-    const { buildings, trees } = chunk.read()
-    if (buildings.length > 0) {
-      const mesh = new THREE.Mesh(buildingGeometry(buildings), building)
+    if (buildings) {
+      const mesh = new THREE.Mesh(toGeometry(buildings), building)
       mesh.castShadow = true
       mesh.receiveShadow = true
       group.add(mesh)
@@ -166,4 +178,10 @@ export function createCityKit(light: Lighting) {
     if (others.length > 0) group.add(scatter(others, tree, plant))
     return group
   }
+  /** Une maison et deux arbres, pour préparer leurs effets avant l'arrivée des vrais. */
+  const sample = build({
+    buildings: buildingArrays([[[0, 0], [1, 0], [1, 1], [0, 1]]]),
+    trees: [[0, 0], [PALMS_WITHIN_M, 0]],
+  })
+  return { build, sample }
 }
