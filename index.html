@@ -9,6 +9,9 @@
     <meta name="theme-color" content="#12382b" />
     <title>Touba 3D</title>
     <meta name="description" content="Carte 3D de Touba pour s’orienter et découvrir ses lieux." />
+    <!-- Les deux gros fichiers partent tout de suite, sans attendre le code qui les lira. -->
+    <link rel="preload" href="/tiles/touba.pmtiles" as="fetch" crossorigin />
+    <link rel="preload" href="/data/city.bin" as="fetch" crossorigin />
   </head>
   <body>
     <div id="root"></div>

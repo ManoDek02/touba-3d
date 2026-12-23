@@ -78,7 +78,8 @@ maisons, essence des arbres, lampadaires, passants, mobilier du parvis.
 Le site est prévu pour Cloudflare Pages : de simples fichiers, sans serveur.
 
 1. Une seule fois : `npx wrangler@4.177.0 login`, puis
-   `npx wrangler@4.177.0 pages project create touba-3d --production-branch main`.
+   `npx wrangler@4.177.0 pages project create touba-3d --production-branch main --force`
+   (déjà fait ; `--force` choisit Pages plutôt que Workers, que Cloudflare propose désormais).
 2. À chaque version : `npm run deploy` (tests, construction, puis envoi du dossier `dist`).
 
 - `public/_headers` règle la sécurité et le cache. Il demande aussi aux moteurs de recherche de ne
