@@ -1,7 +1,7 @@
 import { isInArea } from '../data/area'
 import { MOSQUE_ORIGIN } from '../data/mosque'
 import { PLACES } from '../data/places'
-import { TOUR } from '../data/tour'
+import { TOURS, type TourId } from '../data/tour'
 import { distanceMeters, formatDistance } from '../domain/geo'
 import { CATEGORIES, filterPlaces, type Category } from '../domain/place'
 import { useAppStore } from '../state/store'
@@ -11,10 +11,11 @@ import { LocateButton, LocationNotice } from './LocateButton'
 import { OfflineStatus } from './OfflineStatus'
 import { PersonalPoints } from './PersonalPoints'
 
+const TOUR_IDS = Object.keys(TOURS) as TourId[]
 const CATEGORY_KEYS = Object.keys(CATEGORIES) as Category[]
 
 export function PlaceList() {
-  const { query, category, setQuery, setCategory, select, position, goToTourStep } = useAppStore()
+  const { query, category, setQuery, setCategory, select, position, startTour } = useAppStore()
   const me = position && isInArea(position.lngLat) ? position.lngLat : null
   const reference = me ?? MOSQUE_ORIGIN
   const places = filterPlaces(PLACES, query, category).map((place) => ({
@@ -28,13 +29,15 @@ export function PlaceList() {
       <PersonalPoints />
       <CodeEntry />
       <OfflineStatus />
-      <button type="button" className="tour-start" onClick={() => goToTourStep(0)}>
-        <Icon name="play" size={18} />
-        <span>
-          <strong>Visite guidée</strong>
-          <small>{TOUR.length} étapes autour de la Grande Mosquée</small>
-        </span>
-      </button>
+      {TOUR_IDS.map((id) => (
+        <button key={id} type="button" className="tour-start" onClick={() => startTour(id)}>
+          <Icon name="play" size={18} />
+          <span>
+            <strong>{TOURS[id].title}</strong>
+            <small>Visite guidée en {TOURS[id].steps.length} étapes. {TOURS[id].detail}.</small>
+          </span>
+        </button>
+      ))}
       <div className="search">
         <Icon name="search" size={18} />
         <input

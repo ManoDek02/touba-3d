@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { TOUR } from '../data/tour'
+import { TOURS, type TourId } from '../data/tour'
 import type { LngLat } from '../domain/geo'
 import { moodAt, type Mood } from '../domain/mood'
 import { cleanName, cleanWhen, type PersonalPoint, type PersonalPoints, type PointKind } from '../domain/personalPoint'
@@ -58,6 +58,7 @@ interface AppState {
   mood: Mood
   quality: Quality
   panelOpen: boolean
+  tour: TourId
   /** Étape de la visite guidée, ou null hors visite. */
   tourStep: number | null
   tourPaused: boolean
@@ -72,6 +73,7 @@ interface AppState {
   setMood: (mood: Mood) => void
   setQuality: (quality: Quality) => void
   setPanelOpen: (panelOpen: boolean) => void
+  startTour: (tour: TourId) => void
   /** Va à une étape ; au-delà de la dernière, la visite se termine. */
   goToTourStep: (step: number | null) => void
   setTourPaused: (tourPaused: boolean) => void
@@ -125,6 +127,7 @@ export const useAppStore = create<AppState>()((set) => ({
   mood: moodAt(new Date()),
   quality: initialQuality(),
   panelOpen: true,
+  tour: 'mosquee',
   tourStep: null,
   tourPaused: false,
   geoStatus: 'off',
@@ -139,10 +142,14 @@ export const useAppStore = create<AppState>()((set) => ({
   setMood: (mood) => set({ mood }),
   setQuality: (quality) => set({ quality }),
   setPanelOpen: (panelOpen) => set({ panelOpen }),
-  goToTourStep: (step) => {
-    if (step === null || step < 0 || step >= TOUR.length) set({ tourStep: null, selectedId: null, tourPaused: false })
-    else set({ tourStep: step, selectedId: TOUR[step], destinationId: null })
-  },
+  startTour: (tour) => set({ tour, tourStep: 0, tourPaused: false, selectedId: TOURS[tour].steps[0], destinationId: null }),
+  goToTourStep: (step) =>
+    set(({ tour }) => {
+      const selectedId = step === null ? undefined : TOURS[tour].steps[step]
+      return selectedId
+        ? { tourStep: step, selectedId, destinationId: null }
+        : { tourStep: null, selectedId: null, tourPaused: false }
+    }),
   setTourPaused: (tourPaused) => set({ tourPaused }),
   setGeo: (geoStatus, position) =>
     set((s) => ({ geoStatus, position: position === undefined ? s.position : position })),

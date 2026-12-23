@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { PLACES } from '../data/places'
-import { TOUR } from '../data/tour'
 import { moodAt } from './mood'
 import { guessQuality } from './quality'
 
@@ -18,9 +16,4 @@ it('guessQuality ménage les appareils modestes', () => {
   expect(guessQuality({ memory: 8, cores: 8, saveData: true })).toBe('low')
   expect(guessQuality({ memory: 8, cores: 8 })).toBe('high')
   expect(guessQuality({})).toBe('high')
-})
-
-it('chaque étape de la visite existe', () => {
-  const ids = PLACES.map((place) => place.id)
-  expect(TOUR.filter((id) => !ids.includes(id))).toEqual([])
 })

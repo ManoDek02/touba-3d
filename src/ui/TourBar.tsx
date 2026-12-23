@@ -1,16 +1,17 @@
 import { PLACES } from '../data/places'
-import { TOUR } from '../data/tour'
+import { TOURS } from '../data/tour'
 import { useAppStore } from '../state/store'
 import { Icon } from './icons'
 
 export function TourBar({ step }: { step: number }) {
-  const { goToTourStep, tourPaused, setTourPaused, select } = useAppStore()
-  const place = PLACES.find(({ id }) => id === TOUR[step])
+  const { tour, goToTourStep, tourPaused, setTourPaused, select } = useAppStore()
+  const { title, steps } = TOURS[tour]
+  const place = PLACES.find(({ id }) => id === steps[step])
   if (!place) return null
   return (
     <section className="tour" aria-label="Visite guidée">
       <div className="tour-text" aria-live="polite" key={place.id}>
-        <small>Étape {step + 1} sur {TOUR.length}</small>
+        <small>{title} · étape {step + 1} sur {steps.length}</small>
         <h2>{place.name}</h2>
         <p>{place.summary}</p>
       </div>
@@ -21,7 +22,7 @@ export function TourBar({ step }: { step: number }) {
         <button type="button" className="round is-main" aria-label={tourPaused ? 'Reprendre la visite' : 'Mettre en pause'} onClick={() => setTourPaused(!tourPaused)}>
           <Icon name={tourPaused ? 'play' : 'pause'} />
         </button>
-        <button type="button" className="round" aria-label={step + 1 < TOUR.length ? 'Étape suivante' : 'Terminer la visite'} onClick={() => goToTourStep(step + 1)}>
+        <button type="button" className="round" aria-label={step + 1 < steps.length ? 'Étape suivante' : 'Terminer la visite'} onClick={() => goToTourStep(step + 1)}>
           <Icon name="next" />
         </button>
         <button type="button" className="text-button" onClick={() => select(place.id)}>Lire son histoire</button>

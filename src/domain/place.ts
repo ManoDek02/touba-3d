@@ -2,7 +2,9 @@ import type { LngLat } from './geo'
 
 export const CATEGORIES = {
   spirituel: { label: 'Lieux saints', color: '#1f8a5b' },
+  histoire: { label: 'Histoire', color: '#8a4b2d' },
   savoir: { label: 'Savoir', color: '#3557c9' },
+  commerce: { label: 'Marchés', color: '#0f7c86' },
   sante: { label: 'Santé', color: '#d0423f' },
   securite: { label: 'Sécurité', color: '#5b4bb5' },
   transport: { label: 'Transport', color: '#b8690f' },

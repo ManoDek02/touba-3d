@@ -52,7 +52,7 @@ contexte WebGL de MapLibre. L'itinéraire et les noms de quartiers passent toujo
   (carte). Celle d'ouverture suit l'heure de Touba.
 - **Affichage détaillé ou allégé** : choisi selon l'appareil, corrigé si le survol d'ouverture
   est trop lent, et réglable en bas de la liste des lieux.
-- **Visite guidée** : l'ordre des étapes est dans `src/data/tour.ts`.
+- **Visites guidées** : `src/data/tour.ts` en définit deux ; en ajouter une suffit à l'afficher.
 - **Déboguer** : `window.touba` donne la carte et la scène, en développement seulement.
 
 Ce qui est réel : contours des bâtiments, position des arbres, rues, contours de la mosquée, de

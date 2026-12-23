@@ -253,6 +253,7 @@ h2 { font-family: 'Reem Kufi Variable', sans-serif; font-weight: 600; margin: 0 
 .moods button:hover, .fold:hover { color: var(--text); }
 .moods button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
 
+.tour-start + .tour-start { margin-top: -4px; }
 .tour-start {
   display: flex;
   align-items: center;

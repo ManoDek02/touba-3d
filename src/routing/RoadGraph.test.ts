@@ -41,8 +41,9 @@ describe.runIf(existsSync(file))('réseau réel de Touba', () => {
   const graph = new RoadGraph(JSON.parse(readFileSync(file, 'utf8')))
   const pairs = PLACES.flatMap((a, i) => PLACES.slice(i + 1).map((b) => [a, b] as const))
 
-  it('relie tous les lieux entre eux par un trajet plausible', () => {
-    for (const [a, b] of pairs) {
+  // Un test par lieu : ensemble, ces trajets dépasseraient la durée permise à un seul test.
+  it.each(PLACES.slice(0, -1).map(({ id }) => id))('relie %s aux lieux suivants par un trajet plausible', (id) => {
+    for (const [a, b] of pairs.filter(([from]) => from.id === id)) {
       const route = graph.findRoute(a.position, b.position)
       expect(route, `${a.id} vers ${b.id}`).not.toBeNull()
       const direct = distanceMeters(a.position, b.position)

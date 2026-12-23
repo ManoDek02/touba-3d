@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { distanceMeters, toLocal } from '../domain/geo'
 import { filterPlaces } from '../domain/place'
+import { isInArea } from './area'
 import { MOSQUE_ANGLE, MOSQUE_FOOTPRINT, MOSQUE_ORIGIN } from './mosque'
 import { PLACES } from './places'
 
@@ -10,6 +11,7 @@ describe('catalogue des lieux', () => {
   })
   it.each(PLACES.map((p) => [p.id, p] as const))('%s est à Touba et sourcé', (_id, place) => {
     expect(distanceMeters(MOSQUE_ORIGIN, place.position)).toBeLessThan(8000)
+    expect(isInArea(place.position)).toBe(true)
     expect(place.sources.length).toBeGreaterThan(0)
   })
 })

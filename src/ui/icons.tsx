@@ -5,6 +5,8 @@ import type { PointKind } from '../domain/personalPoint'
 /** Tracés 24 × 24, sans remplissage. Partagés entre React et les marqueurs de la carte. */
 export const ICONS = {
   mosque: 'M4 21V11M20 21V11M4 8v0M20 8v0M7 21v-7c0-3 5-4 5-8 0 4 5 5 5 8v7M10 21v-3a2 2 0 0 1 4 0v3M2 21h20',
+  history: 'M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500M12 7.500V12l3 2',
+  market: 'M4 10l1.500-6h13L20 10M4 10a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0A2.700 2.700 0 0 0 20 10M5.500 13v8h13v-8M10 21v-5h4v5',
   book: 'M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14',
   health: 'M12 5v14M5 12h14',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
@@ -35,7 +37,9 @@ export type IconName = keyof typeof ICONS
 
 export const CATEGORY_ICONS: Record<Category, IconName> = {
   spirituel: 'mosque',
+  histoire: 'history',
   savoir: 'book',
+  commerce: 'market',
   sante: 'health',
   securite: 'shield',
   transport: 'bus',
