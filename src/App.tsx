@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { PLACES } from './data/places'
 import { startLocating } from './geolocation/geolocation'
 import { MapView } from './map/MapView'
+import { prepareOffline } from './offline/register'
 import { useRouting } from './routing/useRouting'
 import { isPointKind, NAME_MAX } from './domain/personalPoint'
 import { useAppStore } from './state/store'
@@ -38,7 +39,10 @@ export default function App() {
 
   return (
     <div className="app" data-theme={mood === 'night' ? 'night' : 'day'}>
-      <MapView onReady={() => setReady(true)} />
+      <MapView onReady={() => {
+        setReady(true)
+        prepareOffline()
+      }} />
       <aside className="panel" data-open={panelOpen} hidden={tourStep !== null}>
         <header>
           <h1>Touba <span>3D</span></h1>

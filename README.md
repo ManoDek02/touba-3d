@@ -67,6 +67,19 @@ maisons, essence des arbres, lampadaires, passants, mobilier du parvis.
   l'alphabet rendrait faux tous les codes déjà partagés.
 - Le lien et le QR code placent tout après le `#` : le serveur ne reçoit ni le lieu ni l'heure.
 
+## Mode hors ligne
+
+Après la première ouverture, tout est gardé sur l'appareil (`src/offline`). `vite-offline.ts` donne
+au service worker la liste des fichiers de chaque version.
+
+- **Coupure** : le téléchargement reprend aux fichiers manquants. Chaque fichier est vérifié, car un
+  wifi à page de connexion peut répondre à la place du vrai.
+- **Mise à jour** : seuls les fichiers modifiés sont retéléchargés, et le visiteur décide quand
+  l'installer.
+- **Essayer** : inactif avec `npm run dev`. Faire `npm run build`, puis `npm run preview`, ouvrir la
+  page, attendre « Prête à fonctionner sans réseau », arrêter le serveur et recharger.
+- Comme le GPS, il exige HTTPS ou `localhost`.
+
 ## Géolocalisation
 
 Les navigateurs ne l'autorisent qu'en HTTPS ou sur `localhost`. La position reste sur

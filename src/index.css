@@ -396,3 +396,11 @@ button:disabled { opacity: 0.5; cursor: default; }
 .share h3 { margin: 12px 0 8px; font-size: 1rem; }
 .code { margin: 0; padding: 10px; background: var(--raised); border-radius: 10px; font-size: 1.9rem; font-weight: 700; letter-spacing: 0.1em; text-align: center; user-select: all; }
 .qr { display: block; width: 100%; max-width: 260px; margin: 8px auto; border-radius: 10px; }
+
+.offline { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.offline p { margin: 0; }
+.offline p[role='status'] { display: flex; align-items: flex-start; gap: 10px; }
+.offline strong, .offline small { display: block; line-height: 1.35; }
+.offline small { color: var(--muted); }
+.offline[data-state='ready'] .icon { color: var(--accent); }
+.offline .hint { margin-top: 8px; }

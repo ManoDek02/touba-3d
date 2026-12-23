@@ -8,6 +8,7 @@ import { useAppStore } from '../state/store'
 import { CodeEntry } from './CodeEntry'
 import { CATEGORY_ICONS, Icon } from './icons'
 import { LocateButton, LocationNotice } from './LocateButton'
+import { OfflineStatus } from './OfflineStatus'
 import { PersonalPoints } from './PersonalPoints'
 
 const CATEGORY_KEYS = Object.keys(CATEGORIES) as Category[]
@@ -26,6 +27,7 @@ export function PlaceList() {
     <>
       <PersonalPoints />
       <CodeEntry />
+      <OfflineStatus />
       <button type="button" className="tour-start" onClick={() => goToTourStep(0)}>
         <Icon name="play" size={18} />
         <span>

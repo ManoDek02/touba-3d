@@ -5,6 +5,7 @@ import { moodAt, type Mood } from '../domain/mood'
 import { cleanName, cleanWhen, type PersonalPoint, type PersonalPoints, type PointKind } from '../domain/personalPoint'
 import type { Category } from '../domain/place'
 import type { Quality } from '../domain/quality'
+import type { OfflineStatus } from '../offline/register'
 import type { Route } from '../routing/RoadGraph'
 import { loadPoints, onPointsChanged, savePoints } from './personalPoints'
 import { initialQuality } from './quality'
@@ -33,6 +34,11 @@ export interface Draft {
 }
 
 interface AppState {
+  offline: OfflineStatus
+  /** Une nouvelle version est téléchargée et attend l'accord du visiteur. */
+  updateReady: boolean
+  /** Le navigateur propose d'ajouter l'application à l'écran d'accueil. */
+  canInstall: boolean
   points: PersonalPoints
   /** Vrai si l'appareil a refusé la dernière sauvegarde. */
   storageFailed: boolean
@@ -78,6 +84,9 @@ interface AppState {
 const store = (points: PersonalPoints) => ({ points, storageFailed: !savePoints(points) })
 
 export const useAppStore = create<AppState>()((set) => ({
+  offline: { state: 'unsupported' },
+  updateReady: false,
+  canInstall: false,
   points: loadPoints(),
   storageFailed: false,
   draft: null,

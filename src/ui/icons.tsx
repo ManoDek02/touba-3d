@@ -25,6 +25,8 @@ export const ICONS = {
   flag: 'M6 22V3M6 4h12l-3 4.5 3 4.500H6',
   share: 'M12 15V3M7.5 7.500L12 3l4.5 4.500M5 12v9h14v-9',
   pin: 'M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 10h0',
+  check: 'M5 12.5l5 5L20 7',
+  download: 'M12 3v12M7 10.5l5 5 5-5M4 20h16',
   down: 'M5 9l7 7 7-7',
   up: 'M5 15l7-7 7 7',
 } as const
