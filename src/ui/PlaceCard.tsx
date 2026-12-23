@@ -1,0 +1,43 @@
+import { CATEGORIES, type Place } from '../domain/place'
+
+interface Props {
+  place: Place
+  onClose: () => void
+  onGo: () => void
+}
+
+export function PlaceCard({ place, onClose, onGo }: Props) {
+  return (
+    <article className="card">
+      <button type="button" className="back" onClick={onClose}>
+        ← Tous les lieux
+      </button>
+      <p className="category" style={{ background: CATEGORIES[place.category].color }}>
+        {CATEGORIES[place.category].label}
+      </p>
+      <h2>{place.name}</h2>
+      <p className="summary">{place.summary}</p>
+      <button type="button" className="go" onClick={onGo}>
+        Y aller à pied
+      </button>
+      {place.story?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+      {place.toVerify && (
+        <p className="to-verify">
+          <strong>À vérifier.</strong> {place.toVerify}
+        </p>
+      )}
+      <footer>
+        Sources :
+        <ul>
+          {place.sources.map((source) => (
+            <li key={source.url}>
+              <a href={source.url} target="_blank" rel="noreferrer">
+                {source.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </footer>
+    </article>
+  )
+}

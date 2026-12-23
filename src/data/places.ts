@@ -1,0 +1,147 @@
+import type { Place, Source } from '../domain/place'
+import { LAMP_FALL_LOCAL, MAUSOLEUM_LOCAL, MOSQUE_ORIGIN, mosquePoint } from './mosque'
+
+const osm = (path: string): Source => ({
+  label: 'OpenStreetMap',
+  url: `https://www.openstreetmap.org/${path}`,
+})
+const WIKI_MOSQUE_FR: Source = {
+  label: 'Wikipédia (fr) : Grande mosquée de Touba',
+  url: 'https://fr.wikipedia.org/wiki/Grande_mosqu%C3%A9e_de_Touba',
+}
+const WIKI_MOSQUE_EN: Source = {
+  label: 'Wikipedia (en) : Great Mosque of Touba',
+  url: 'https://en.wikipedia.org/wiki/Great_Mosque_of_Touba',
+}
+
+export const PLACES: readonly Place[] = [
+  {
+    id: 'grande-mosquee',
+    name: 'Grande Mosquée de Touba',
+    category: 'spirituel',
+    position: MOSQUE_ORIGIN,
+    summary: 'Le cœur de la ville sainte et de la confrérie mouride, inauguré le 7 juin 1963.',
+    story: [
+      'La construction est décidée en 1926 par Cheikh Ahmadou Bamba, fondateur du mouridisme, qui choisit aussi ce lieu pour son tombeau. Il disparaît en 1927.',
+      'Son fils et premier successeur, Mouhamadou Moustapha Mbacké, pose la première pierre le 4 mars 1932. Les matériaux arrivant en train jusqu’à Diourbel, il fait prolonger la voie ferrée jusqu’à Touba.',
+      'Après lui, Mouhamadou Falilou Mbacké poursuit les travaux et inaugure la mosquée le 7 juin 1963. Deux minarets ont été ajoutés en 2013, ce qui porte leur nombre à sept.',
+    ],
+    toVerify: 'Le modèle 3D est stylisé : la position des minarets et des coupoles est estimée d’après photos.',
+    sources: [WIKI_MOSQUE_FR, WIKI_MOSQUE_EN, osm('way/362222045')],
+    onLandmark: true,
+    camera: { zoom: 18, pitch: 68, bearing: -72 },
+  },
+  {
+    id: 'lamp-fall',
+    name: 'Minaret Lamp Fall',
+    category: 'spirituel',
+    position: mosquePoint(...LAMP_FALL_LOCAL),
+    summary: 'Le plus haut minaret de la mosquée, repère visible de loin pour s’orienter.',
+    story: [
+      'Il porte le nom de Cheikh Ibrahima Fall, l’un des disciples les plus influents de Cheikh Ahmadou Bamba et fondateur de la communauté Baye Fall.',
+    ],
+    toVerify: 'Sa hauteur varie selon les sources : 86,80 m ou 96 m. Le modèle utilise 86,80 m.',
+    sources: [WIKI_MOSQUE_FR, WIKI_MOSQUE_EN],
+    onLandmark: true,
+    camera: { zoom: 18, pitch: 72, bearing: 40 },
+  },
+  {
+    id: 'mausolee-bamba',
+    name: 'Mausolée de Cheikh Ahmadou Bamba',
+    category: 'spirituel',
+    position: mosquePoint(...MAUSOLEUM_LOCAL),
+    summary: 'Le tombeau du fondateur du mouridisme, à l’angle nord-est de la mosquée.',
+    story: [
+      'Cheikh Ahmadou Bamba (1853-1927), appelé aussi Serigne Touba, a fondé la ville en 1887.',
+      'Le Grand Magal commémore son départ en exil au Gabon, en 1895. Il réunit chaque année des millions de pèlerins.',
+    ],
+    toVerify: 'L’emplacement exact à l’intérieur du bâtiment est approximatif.',
+    sources: [
+      WIKI_MOSQUE_FR,
+      { label: 'Wikipédia (fr) : Magal de Touba', url: 'https://fr.wikipedia.org/wiki/Magal_de_Touba' },
+    ],
+    onLandmark: true,
+    camera: { zoom: 18.7, pitch: 58, bearing: -110 },
+  },
+  {
+    id: 'aynou-rahmaty',
+    name: 'Aynou Rahmaty, le puits de la Miséricorde',
+    category: 'spirituel',
+    position: [-15.8760341, 14.865396],
+    summary: 'Le puits sacré de Touba, au nord de la Grande Mosquée.',
+    toVerify: 'Son histoire reste à documenter avec une source de la communauté.',
+    sources: [osm('node/5242502123'), WIKI_MOSQUE_EN],
+  },
+  {
+    id: 'cimetiere',
+    name: 'Cimetière de Touba',
+    category: 'spirituel',
+    position: [-15.8711773, 14.8637515],
+    summary: 'Le grand cimetière de la ville sainte, à l’est de la mosquée.',
+    toVerify: 'Les accès pendant le Magal restent à confirmer.',
+    sources: [osm('way/362585393')],
+    camera: { zoom: 16 },
+  },
+  {
+    id: 'daaray-kamil',
+    name: 'Daaray Kamil, bibliothèque Cheikhoul Khadim',
+    category: 'savoir',
+    position: [-15.8738661, 14.864183],
+    summary: 'La bibliothèque de la ville sainte, à deux pas de la Grande Mosquée.',
+    toVerify: 'Le chiffre de 160 000 volumes, donné par Wikipédia, et les horaires restent à confirmer.',
+    sources: [osm('node/5081974321'), WIKI_MOSQUE_EN],
+  },
+  {
+    id: 'hopital-matlaboul-fawzaini',
+    name: 'Hôpital national Matlaboul Fawzaïni',
+    category: 'sante',
+    position: [-15.9088385, 14.8582741],
+    summary: 'Grand centre hospitalier, avec un service d’urgences, à l’ouest de la ville.',
+    sources: [osm('way/383513345')],
+    camera: { zoom: 16.2 },
+  },
+  {
+    id: 'pharmacie-mosquee',
+    name: 'Pharmacie Touba Mosquée',
+    category: 'sante',
+    position: [-15.8830163, 14.8610185],
+    summary: 'Pharmacie à l’ouest de la Grande Mosquée.',
+    toVerify: 'Horaires et gardes à confirmer.',
+    sources: [osm('node/5242454555')],
+  },
+  {
+    id: 'gendarmerie',
+    name: 'Gendarmerie, brigade de Touba',
+    category: 'securite',
+    position: [-15.88782, 14.8404797],
+    summary: 'Brigade de la Gendarmerie nationale, au sud de la ville.',
+    sources: [osm('node/5079391429')],
+  },
+  {
+    id: 'pompiers',
+    name: 'Sapeurs-pompiers, caserne de Touba',
+    category: 'securite',
+    position: [-15.888264, 14.8397456],
+    summary: 'Caserne des sapeurs-pompiers, voisine de la gendarmerie.',
+    sources: [osm('node/5079428021')],
+  },
+  {
+    id: 'gare-routiere',
+    name: 'Gare routière de Touba',
+    category: 'transport',
+    position: [-15.9053834, 14.821078],
+    summary: 'Gare routière au sud-ouest de la ville.',
+    toVerify: 'Les lignes et l’organisation pendant le Magal restent à confirmer.',
+    sources: [osm('way/477003061')],
+    camera: { zoom: 16.2 },
+  },
+  {
+    id: 'garage-dakar',
+    name: 'Garage Dakar',
+    category: 'transport',
+    position: [-15.8866444, 14.8402989],
+    summary: 'Gare de transport routier au sud du centre.',
+    toVerify: 'Les destinations desservies restent à confirmer.',
+    sources: [osm('way/377069069')],
+  },
+]

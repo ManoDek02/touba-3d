@@ -1,0 +1,72 @@
+import { isInArea } from '../data/area'
+import { MOSQUE_ORIGIN } from '../data/mosque'
+import { PLACES } from '../data/places'
+import { distanceMeters, formatDistance } from '../domain/geo'
+import { CATEGORIES, filterPlaces, type Category } from '../domain/place'
+import { useAppStore } from '../state/store'
+import { LocateButton, LocationNotice } from './LocateButton'
+
+const CATEGORY_KEYS = Object.keys(CATEGORIES) as Category[]
+
+export function PlaceList() {
+  const { query, category, setQuery, setCategory, select, position } = useAppStore()
+  const me = position && isInArea(position.lngLat) ? position.lngLat : null
+  const reference = me ?? MOSQUE_ORIGIN
+  const places = filterPlaces(PLACES, query, category).map((place) => ({
+    ...place,
+    meters: distanceMeters(reference, place.position),
+  }))
+  if (me) places.sort((a, b) => a.meters - b.meters)
+
+  return (
+    <>
+      <input
+        className="search"
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Chercher un lieu…"
+        aria-label="Chercher un lieu"
+      />
+      <div className="chips" role="group" aria-label="Filtrer par catégorie">
+        {CATEGORY_KEYS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            className="chip"
+            aria-pressed={category === key}
+            onClick={() => setCategory(category === key ? null : key)}
+          >
+            {CATEGORIES[key].label}
+          </button>
+        ))}
+      </div>
+      <LocateButton />
+      <LocationNotice />
+      <ul className="places">
+        {places.map((place) => (
+          <li key={place.id}>
+            <button type="button" className="place" onClick={() => select(place.id)}>
+              <span
+                className="place-icon"
+                style={{ background: CATEGORIES[place.category].color }}
+                aria-hidden="true"
+              >
+                {CATEGORIES[place.category].icon}
+              </span>
+              <span>
+                <strong>{place.name}</strong>
+                <small>
+                  {!me && place.id === 'grande-mosquee'
+                    ? 'Centre de la ville sainte'
+                    : `${formatDistance(place.meters)} de ${me ? 'vous' : 'la mosquée'}, à vol d’oiseau`}
+                </small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {places.length === 0 && <p className="empty">Aucun lieu ne correspond à cette recherche.</p>}
+    </>
+  )
+}
