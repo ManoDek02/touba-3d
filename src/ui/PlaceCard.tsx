@@ -5,9 +5,10 @@ interface Props {
   place: Place
   onClose: () => void
   onGo: () => void
+  onMeet: () => void
 }
 
-export function PlaceCard({ place, onClose, onGo }: Props) {
+export function PlaceCard({ place, onClose, onGo, onMeet }: Props) {
   return (
     <article className="card">
       <button type="button" className="back" onClick={onClose}>
@@ -22,6 +23,10 @@ export function PlaceCard({ place, onClose, onGo }: Props) {
       <button type="button" className="go" onClick={onGo}>
         <Icon name="walk" />
         Y aller à pied
+      </button>
+      <button type="button" className="secondary" onClick={onMeet}>
+        <Icon name="flag" />
+        Se retrouver ici
       </button>
       {place.story?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
       {place.toVerify && (

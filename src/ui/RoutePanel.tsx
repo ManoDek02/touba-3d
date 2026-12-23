@@ -1,19 +1,18 @@
 import { isInArea } from '../data/area'
-import { PLACES } from '../data/places'
 import { formatDistance, formatWalk } from '../domain/geo'
-import type { Place } from '../domain/place'
 import { startLocating } from '../geolocation/geolocation'
 import { useAppStore } from '../state/store'
+import { allTargets, type Target } from '../state/targets'
 import { LocateButton, LocationNotice } from './LocateButton'
 
 const ARRIVAL_M = 30
 
-export function RoutePanel({ destination }: { destination: Place }) {
-  const { origin, setOrigin, goTo, position, routeState } = useAppStore()
+export function RoutePanel({ destination }: { destination: Target }) {
+  const { origin, setOrigin, goTo, position, routeState, points } = useAppStore()
   const fromMe = origin === 'me'
   const located = position !== null && isInArea(position.lngLat)
   // « Partir du lieu où l'on va » n'a pas de sens : on l'écarte de la liste.
-  const starts = PLACES.filter((place) => place.id !== destination.id)
+  const starts = allTargets(points).filter((place) => place.id !== destination.id)
 
   return (
     <section className="route">

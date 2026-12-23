@@ -2,9 +2,11 @@ import { create } from 'zustand'
 import { TOUR } from '../data/tour'
 import type { LngLat } from '../domain/geo'
 import { moodAt, type Mood } from '../domain/mood'
+import { cleanName, cleanWhen, type PersonalPoint, type PersonalPoints, type PointKind } from '../domain/personalPoint'
 import type { Category } from '../domain/place'
 import type { Quality } from '../domain/quality'
 import type { Route } from '../routing/RoadGraph'
+import { loadPoints, onPointsChanged, savePoints } from './personalPoints'
 import { initialQuality } from './quality'
 
 export interface UserPosition {
@@ -15,14 +17,35 @@ export interface UserPosition {
 
 export type GeoStatus = 'off' | 'locating' | 'active' | 'denied' | 'unavailable'
 
-/** Départ du trajet : la position du visiteur ou l'identifiant d'un lieu. */
+/** Départ du trajet : la position du visiteur, ou l'identifiant d'un lieu ou d'un repère. */
 export type Origin = 'me' | (string & {})
 
 export type RouteState =
   | { status: 'idle' | 'loading' | 'error' | 'unreachable' }
   | { status: 'ready'; route: Route }
 
+/** Repère en cours de placement. */
+export interface Draft {
+  kind: PointKind
+  position: LngLat | null
+  name: string
+  when: string
+}
+
 interface AppState {
+  points: PersonalPoints
+  /** Vrai si l'appareil a refusé la dernière sauvegarde. */
+  storageFailed: boolean
+  draft: Draft | null
+  /** Rendez-vous reçu, en attente d'accord. */
+  incoming: PersonalPoint | 'invalid' | null
+  startDraft: (kind: PointKind, preset?: Partial<Draft>) => void
+  updateDraft: (change: Partial<Omit<Draft, 'kind'>>) => void
+  saveDraft: () => void
+  cancelDraft: () => void
+  removePoint: (kind: PointKind) => void
+  setIncoming: (incoming: PersonalPoint | 'invalid' | null) => void
+  acceptIncoming: () => void
   selectedId: string | null
   category: Category | null
   query: string
@@ -52,7 +75,41 @@ interface AppState {
   setRouteState: (routeState: RouteState) => void
 }
 
+const store = (points: PersonalPoints) => ({ points, storageFailed: !savePoints(points) })
+
 export const useAppStore = create<AppState>()((set) => ({
+  points: loadPoints(),
+  storageFailed: false,
+  draft: null,
+  incoming: null,
+  startDraft: (kind, preset) =>
+    set(({ points }) => {
+      const { position = null, name = '', when = '' } = points[kind] ?? {}
+      return { draft: { kind, position, name, when, ...preset }, destinationId: null, tourStep: null, panelOpen: true }
+    }),
+  updateDraft: (change) => set(({ draft }) => ({ draft: draft && { ...draft, ...change } })),
+  saveDraft: () =>
+    set(({ draft, points }) => {
+      if (!draft?.position) return {}
+      const { kind, position } = draft
+      const point = { position, name: cleanName(draft.name, kind), when: cleanWhen(draft.when) }
+      return { ...store({ ...points, [kind]: point }), draft: null, selectedId: kind }
+    }),
+  cancelDraft: () => set({ draft: null }),
+  removePoint: (kind) =>
+    set(({ points, origin }) => ({
+      ...store({ ...points, [kind]: null }),
+      selectedId: null,
+      destinationId: null,
+      origin: origin === kind ? 'me' : origin,
+    })),
+  setIncoming: (incoming) => set({ incoming, ...(incoming && { draft: null, destinationId: null, tourStep: null, panelOpen: true }) }),
+  acceptIncoming: () =>
+    set(({ incoming, points }) =>
+      incoming && incoming !== 'invalid'
+        ? { ...store({ ...points, rdv: incoming }), incoming: null, selectedId: 'rdv' }
+        : { incoming: null },
+    ),
   selectedId: null,
   category: null,
   query: '',
@@ -84,3 +141,6 @@ export const useAppStore = create<AppState>()((set) => ({
   setOrigin: (origin) => set({ origin }),
   setRouteState: (routeState) => set({ routeState }),
 }))
+
+// Sans cela, un vieil onglet effacerait en enregistrant ce qu'un autre vient d'ajouter.
+onPointsChanged((points) => useAppStore.setState({ points }))

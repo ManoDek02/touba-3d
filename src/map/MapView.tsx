@@ -4,13 +4,16 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { Protocol } from 'pmtiles'
 import { useEffect, useRef } from 'react'
 import { AREA, isInArea } from '../data/area'
+import type { LngLat } from '../domain/geo'
 import { PLACES } from '../data/places'
 import type { Mood } from '../domain/mood'
+import { DEFAULT_NAMES, NAME_MAX, type PointKind } from '../domain/personalPoint'
 import { CATEGORIES, filterPlaces, type Place } from '../domain/place'
 import type { Quality } from '../domain/quality'
 import { savedQuality } from '../state/quality'
 import { useAppStore } from '../state/store'
-import { CATEGORY_ICONS, createIconElement } from '../ui/icons'
+import { findTarget } from '../state/targets'
+import { CATEGORY_ICONS, createIconElement, POINT_ICONS } from '../ui/icons'
 import { flyIn, measureFrames, reducedMotion, startView, viewPadding, wantsIntro } from './camera'
 import { SceneLayer } from './scene/SceneLayer'
 import { buildStyle, FIRST_LAYER_ABOVE_SCENE, ROUTE_SOURCE, SIMPLE_BUILDINGS } from './style'
@@ -76,6 +79,27 @@ function createUserMarker() {
   return marker
 }
 
+/** Marqueur d'un repère du visiteur, d'un repère en cours de placement ou d'un rendez-vous reçu. */
+function createPointMarker(kind: PointKind, name: string, onSelect?: () => void) {
+  const element = document.createElement(onSelect ? 'button' : 'div')
+  element.className = 'marker is-personal'
+  element.dataset.kind = kind
+  const pin = document.createElement('span')
+  pin.className = 'marker-pin'
+  pin.append(createIconElement(POINT_ICONS[kind], 20))
+  const label = document.createElement('span')
+  label.className = 'marker-label'
+  label.textContent = name
+  element.append(label, pin)
+  if (onSelect) {
+    element.addEventListener('click', (event) => {
+      event.stopPropagation()
+      onSelect()
+    })
+  }
+  return new Marker({ element, anchor: 'bottom' })
+}
+
 function createMarker(place: Place, onSelect: (id: string) => void) {
   const { color } = CATEGORIES[place.category]
   const button = document.createElement('button')
@@ -113,6 +137,7 @@ export function MapView({ onReady }: { onReady: () => void }) {
   const {
     selectedId, category, query, mood, quality, select, position, routeState, origin, destinationId,
     tourStep, tourPaused, goToTourStep, setTourPaused, setQuality,
+    points, draft, incoming,
   } = useAppStore()
   const located = position !== null && isInArea(position.lngLat)
   const routeReady = routeState.status === 'ready'
@@ -134,8 +159,13 @@ export function MapView({ onReady }: { onReady: () => void }) {
     map.setPadding(viewPadding())
     map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right')
     // Pendant un trajet, toucher la carte pour l'explorer ne doit pas le fermer.
-    map.on('click', () => {
+    map.on('click', ({ lngLat }) => {
       const state = useAppStore.getState()
+      if (state.incoming) return
+      if (state.draft) {
+        if (isInArea([lngLat.lng, lngLat.lat])) state.updateDraft({ position: [lngLat.lng, lngLat.lat] })
+        return
+      }
       if (!state.destinationId) state.select(null)
     })
     // Reprendre la main sur la carte suspend la visite guidée.
@@ -154,14 +184,24 @@ export function MapView({ onReady }: { onReady: () => void }) {
       drawRoute(map)
       readyRef.current()
       if (!intro) return
+      // Un rendez-vous reçu ou un geste rapide du visiteur passe avant le survol.
+      if (state.incoming || state.draft || state.selectedId) return
       flyIn(map)
       stopMeasure = measureFrames(map, 5000, (median) => {
         if (median > SLOW_FRAME_MS && savedQuality() === null) setQuality('low')
       })
     })
 
+    // Pendant le placement d'un repère, toucher un lieu y pose le repère.
+    const pick = (id: string) => {
+      const state = useAppStore.getState()
+      const place = PLACES.find((candidate) => candidate.id === id)
+      if (state.incoming) return
+      if (!state.draft) select(id)
+      else if (place) state.updateDraft({ position: place.position, name: state.draft.name || place.name.slice(0, NAME_MAX) })
+    }
     const current = markers.current
-    for (const place of PLACES) current.set(place.id, createMarker(place, select).addTo(map))
+    for (const place of PLACES) current.set(place.id, createMarker(place, pick).addTo(map))
 
     return () => {
       stopMeasure()
@@ -195,18 +235,66 @@ export function MapView({ onReady }: { onReady: () => void }) {
 
   useEffect(() => {
     const map = mapRef.current
+    const target = findTarget(selectedId, useAppStore.getState().points)
+    if (!map || !target) return
     const place = PLACES.find(({ id }) => id === selectedId)
-    if (!map || !place) return
     map.flyTo({
-      center: [place.position[0], place.position[1]],
+      center: [target.position[0], target.position[1]],
       zoom: 17,
       pitch: 60,
       bearing: map.getBearing(),
-      ...place.camera,
+      ...place?.camera,
       padding: viewPadding(),
       duration: reducedMotion() ? 0 : 2600,
     })
   }, [selectedId])
+
+  // Repères du visiteur, repère en cours de placement ou rendez-vous reçu.
+  const draftKind = draft?.kind
+  const draftPosition = draft?.position
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const shown: Marker[] = []
+    const show = (marker: Marker, [lng, lat]: LngLat) => shown.push(marker.setLngLat([lng, lat]).addTo(map))
+    for (const kind of ['retour', 'rdv'] as const) {
+      const point = points[kind]
+      if (!point || draftKind === kind || (kind === 'rdv' && incoming)) continue
+      show(createPointMarker(kind, point.name, () => select(kind)), point.position)
+    }
+    if (draftKind && draftPosition) show(createPointMarker(draftKind, DEFAULT_NAMES[draftKind]), draftPosition)
+    if (incoming && incoming !== 'invalid') show(createPointMarker('rdv', incoming.name), incoming.position)
+    return () => shown.forEach((marker) => marker.remove())
+  }, [points, draftKind, draftPosition, incoming, select])
+
+  // Vue de dessus pour viser juste : de biais, un toit cacherait le sol derrière lui.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !draftKind) return
+    const start = useAppStore.getState().draft?.position
+    map.easeTo({
+      ...(start && { center: [start[0], start[1]] }),
+      zoom: Math.max(map.getZoom(), 17),
+      pitch: 0,
+      padding: viewPadding(),
+      duration: reducedMotion() ? 0 : 1200,
+    })
+  }, [draftKind])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !incoming || incoming === 'invalid') return
+    const [lng, lat] = incoming.position
+    map.flyTo({ center: [lng, lat], zoom: 17.5, pitch: 50, padding: viewPadding(), duration: reducedMotion() ? 0 : 2000 })
+  }, [incoming])
+
+  // Un choix fait hors de la carte (GPS, lieu connu) peut tomber hors de l'écran.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !draftPosition) return
+    const center: [number, number] = [draftPosition[0], draftPosition[1]]
+    if (!map.getBounds().contains(center)) map.easeTo({ center, duration: reducedMotion() ? 0 : 1200 })
+  }, [draftPosition])
 
   // Visite guidée : on tourne lentement autour du lieu, puis on passe au suivant.
   useEffect(() => {

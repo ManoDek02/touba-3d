@@ -1,5 +1,6 @@
 import type { Category } from '../domain/place'
 import type { Mood } from '../domain/mood'
+import type { PointKind } from '../domain/personalPoint'
 
 /** Tracés 24 × 24, sans remplissage. Partagés entre React et les marqueurs de la carte. */
 export const ICONS = {
@@ -20,6 +21,10 @@ export const ICONS = {
   previous: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
   close: 'M6 6l12 12M18 6L6 18',
+  home: 'M3 11l9-8 9 8M5 9.500V21h5v-6h4v6h5V9.5',
+  flag: 'M6 22V3M6 4h12l-3 4.5 3 4.500H6',
+  share: 'M12 15V3M7.5 7.500L12 3l4.5 4.500M5 12v9h14v-9',
+  pin: 'M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 10h0',
   down: 'M5 9l7 7 7-7',
   up: 'M5 15l7-7 7 7',
 } as const
@@ -33,6 +38,7 @@ export const CATEGORY_ICONS: Record<Category, IconName> = {
   securite: 'shield',
   transport: 'bus',
 }
+export const POINT_ICONS: Record<PointKind, IconName> = { retour: 'home', rdv: 'flag' }
 export const MOOD_ICONS: Record<Mood, IconName> = { dawn: 'dawn', day: 'day', dusk: 'dusk', night: 'night' }
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {

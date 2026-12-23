@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { isInArea } from '../data/area'
-import { PLACES } from '../data/places'
 import { distanceMeters, type LngLat } from '../domain/geo'
 import { useAppStore, type Origin } from '../state/store'
+import { findTarget } from '../state/targets'
 import { RoadGraph } from './RoadGraph'
 
 /** En dessous de ce déplacement, on garde le trajet déjà calculé. */
@@ -24,15 +24,13 @@ function loadGraph(): Promise<RoadGraph> {
   return graph
 }
 
-const positionOf = (id: string | null) => PLACES.find((place) => place.id === id)?.position
-
 /** Tient le trajet à jour selon le départ, la destination et les déplacements. */
 export function useRouting() {
-  const { origin, destinationId, position, setRouteState } = useAppStore()
+  const { origin, destinationId, position, points, setRouteState } = useAppStore()
   const last = useRef<{ from: LngLat; to: LngLat; origin: Origin } | null>(null)
   const me = position && isInArea(position.lngLat) ? position.lngLat : undefined
-  const from = origin === 'me' ? me : positionOf(origin)
-  const to = positionOf(destinationId)
+  const from = origin === 'me' ? me : findTarget(origin, points)?.position
+  const to = findTarget(destinationId, points)?.position
 
   useEffect(() => {
     if (!from || !to) {

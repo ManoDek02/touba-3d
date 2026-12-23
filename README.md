@@ -59,6 +59,14 @@ Ce qui est réel : contours des bâtiments, position des arbres, rues, contours 
 ses galeries et du parvis. Ce qui est supposé ou décoratif : hauteurs, façades et couleurs des
 maisons, essence des arbres, lampadaires, passants, mobilier du parvis.
 
+## Point de retour et rendez-vous
+
+- Les deux repères sont enregistrés sur l'appareil seulement (`src/state/personalPoints.ts`).
+- Le code de 6 caractères contient la position elle-même, à 3 m près, avec une clé de contrôle
+  contre les fautes de frappe (`src/domain/meetingCode.ts`). Changer `src/data/area.ts` ou
+  l'alphabet rendrait faux tous les codes déjà partagés.
+- Le lien et le QR code placent tout après le `#` : le serveur ne reçoit ni le lieu ni l'heure.
+
 ## Géolocalisation
 
 Les navigateurs ne l'autorisent qu'en HTTPS ou sur `localhost`. La position reste sur

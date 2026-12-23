@@ -67,7 +67,7 @@ export function buildStyle(mood: Mood, baseUrl: string): StyleSpecification {
   const base = layers(SOURCE, palette.flavor, { lang: 'fr' })
     // Nos propres lieux remplacent les points d'intérêt génériques, qui
     // demanderaient en plus une planche d'icônes à télécharger.
-    .filter((layer) => layer.id !== 'pois' && layer.id !== 'roads_shields')
+    .filter((layer) => layer.id !== 'pois' && layer.id !== 'roads_shields' && layer.id !== 'roads_oneway')
     // Les limites administratives n'aident pas à s'orienter et passeraient devant la mosquée.
     .filter((layer) => !layer.id.startsWith('boundaries'))
     // De près, les noms de quartiers flotteraient devant les bâtiments.
