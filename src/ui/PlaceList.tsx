@@ -1,15 +1,17 @@
 import { isInArea } from '../data/area'
 import { MOSQUE_ORIGIN } from '../data/mosque'
 import { PLACES } from '../data/places'
+import { TOUR } from '../data/tour'
 import { distanceMeters, formatDistance } from '../domain/geo'
 import { CATEGORIES, filterPlaces, type Category } from '../domain/place'
 import { useAppStore } from '../state/store'
+import { CATEGORY_ICONS, Icon } from './icons'
 import { LocateButton, LocationNotice } from './LocateButton'
 
 const CATEGORY_KEYS = Object.keys(CATEGORIES) as Category[]
 
 export function PlaceList() {
-  const { query, category, setQuery, setCategory, select, position } = useAppStore()
+  const { query, category, setQuery, setCategory, select, position, goToTourStep } = useAppStore()
   const me = position && isInArea(position.lngLat) ? position.lngLat : null
   const reference = me ?? MOSQUE_ORIGIN
   const places = filterPlaces(PLACES, query, category).map((place) => ({
@@ -20,14 +22,23 @@ export function PlaceList() {
 
   return (
     <>
-      <input
-        className="search"
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Chercher un lieu…"
-        aria-label="Chercher un lieu"
-      />
+      <button type="button" className="tour-start" onClick={() => goToTourStep(0)}>
+        <Icon name="play" size={18} />
+        <span>
+          <strong>Visite guidée</strong>
+          <small>{TOUR.length} étapes autour de la Grande Mosquée</small>
+        </span>
+      </button>
+      <div className="search">
+        <Icon name="search" size={18} />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Chercher un lieu…"
+          aria-label="Chercher un lieu"
+        />
+      </div>
       <div className="chips" role="group" aria-label="Filtrer par catégorie">
         {CATEGORY_KEYS.map((key) => (
           <button
@@ -52,7 +63,7 @@ export function PlaceList() {
                 style={{ background: CATEGORIES[place.category].color }}
                 aria-hidden="true"
               >
-                {CATEGORIES[place.category].icon}
+                <Icon name={CATEGORY_ICONS[place.category]} />
               </span>
               <span>
                 <strong>{place.name}</strong>

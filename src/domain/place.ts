@@ -1,11 +1,11 @@
 import type { LngLat } from './geo'
 
 export const CATEGORIES = {
-  spirituel: { label: 'Lieux saints', color: '#1f8a5b', icon: '☪' },
-  savoir: { label: 'Savoir', color: '#3557c9', icon: '📖' },
-  sante: { label: 'Santé', color: '#d0423f', icon: '✚' },
-  securite: { label: 'Sécurité', color: '#5b4bb5', icon: '🛡' },
-  transport: { label: 'Transport', color: '#b8690f', icon: '🚌' },
+  spirituel: { label: 'Lieux saints', color: '#1f8a5b' },
+  savoir: { label: 'Savoir', color: '#3557c9' },
+  sante: { label: 'Santé', color: '#d0423f' },
+  securite: { label: 'Sécurité', color: '#5b4bb5' },
+  transport: { label: 'Transport', color: '#b8690f' },
 } as const
 
 export type Category = keyof typeof CATEGORIES

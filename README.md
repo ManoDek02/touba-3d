@@ -17,13 +17,15 @@ npm run build   # version de production
 | --- | --- |
 | `src/domain` | Types et calculs purs (distances, recherche), sans dépendance à l'interface |
 | `src/data` | Lieux et géométrie de la mosquée, avec leurs sources |
-| `src/state` | État partagé (lieu choisi, filtres, jour/nuit) |
-| `src/map` | Carte MapLibre, style et modèle 3D Three.js |
+| `src/state` | État partagé (lieu choisi, filtres, ambiance, qualité, visite) |
+| `src/map` | Carte MapLibre, couleurs et mouvements de caméra |
+| `src/map/scene` | Scène Three.js : lumière, ciel, sol, ville, halos |
+| `src/map/scene/mosque` | Modèle de la Grande Mosquée et de son parvis |
 | `src/routing` | Itinéraires à pied (A*), calculés dans le navigateur |
 | `src/geolocation` | Suivi de la position, uniquement à la demande |
 | `src/ui` | Panneau : liste, fiches et itinéraire |
 | `public/tiles` | Carte vectorielle de Touba en un seul fichier |
-| `public/data` | Réseau de rues, produit par `scripts/build-roads.mjs` |
+| `public/data` | Rues et ville 3D, produites par les scripts de `scripts/` |
 
 ## Ajouter un lieu
 
@@ -39,7 +41,23 @@ Avec l'outil [pmtiles](https://github.com/protomaps/go-pmtiles) et une date réc
 pmtiles extract https://build.protomaps.com/AAAAMMJJ.pmtiles public/tiles/touba.pmtiles --bbox=-15.95,14.77,-15.80,14.92 --maxzoom=15
 ```
 
-Puis mettre à jour les rues avec `npm run data:roads`.
+Puis mettre à jour les rues avec `npm run data:roads` et la ville 3D avec `npm run data:city`.
+
+## Rendu 3D
+
+Tout le relief est dessiné par une seule couche, `src/map/scene/SceneLayer.ts`, dans le
+contexte WebGL de MapLibre. Les noms de rues et l'itinéraire passent toujours devant.
+
+- **Ambiances** : une ligne par moment de la journée dans `lighting.ts` (scène) et `style.ts`
+  (carte). Celle d'ouverture suit l'heure de Touba.
+- **Affichage détaillé ou allégé** : choisi selon l'appareil, corrigé si le survol d'ouverture
+  est trop lent, et réglable en bas de la liste des lieux.
+- **Visite guidée** : l'ordre des étapes est dans `src/data/tour.ts`.
+- **Déboguer** : `window.touba` donne la carte et la scène, en développement seulement.
+
+Ce qui est réel : contours des bâtiments, position des arbres, rues, contours de la mosquée, de
+ses galeries et du parvis. Ce qui est supposé ou décoratif : hauteurs, façades et couleurs des
+maisons, essence des arbres, lampadaires, passants, mobilier du parvis.
 
 ## Géolocalisation
 
@@ -50,4 +68,4 @@ l'appareil : elle n'est ni envoyée ni enregistrée.
 
 - Carte et rues : © contributeurs OpenStreetMap (ODbL), tuiles Protomaps.
 - Polices : Noto Sans (SIL Open Font License).
-- Mosquée : contour OpenStreetMap ; minarets et coupoles estimés d'après photos.
+- Mosquée : contour OpenStreetMap ; élévations, minarets et coupoles estimés d'après photos.

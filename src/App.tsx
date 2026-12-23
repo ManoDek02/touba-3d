@@ -1,14 +1,20 @@
+import { useState } from 'react'
 import { PLACES } from './data/places'
-import { MapView } from './map/MapView'
 import { startLocating } from './geolocation/geolocation'
+import { MapView } from './map/MapView'
 import { useRouting } from './routing/useRouting'
 import { useAppStore } from './state/store'
+import { Icon } from './ui/icons'
+import { MoodPicker } from './ui/MoodPicker'
 import { PlaceCard } from './ui/PlaceCard'
 import { PlaceList } from './ui/PlaceList'
+import { QualityPicker } from './ui/QualityPicker'
 import { RoutePanel } from './ui/RoutePanel'
+import { TourBar } from './ui/TourBar'
 
 export default function App() {
-  const { selectedId, select, theme, toggleTheme, destinationId, origin, goTo, setOrigin } = useAppStore()
+  const { selectedId, select, mood, destinationId, origin, goTo, setOrigin, panelOpen, setPanelOpen, tourStep } = useAppStore()
+  const [ready, setReady] = useState(false)
   useRouting()
   const selected = PLACES.find((place) => place.id === selectedId)
 
@@ -19,18 +25,28 @@ export default function App() {
   }
 
   return (
-    <div className="app" data-theme={theme}>
-      <MapView />
-      <aside className="panel">
+    <div className="app" data-theme={mood === 'night' ? 'night' : 'day'}>
+      <MapView onReady={() => setReady(true)} />
+      <aside className="panel" data-open={panelOpen} hidden={tourStep !== null}>
         <header>
-          <h1>Touba 3D</h1>
-          <button type="button" className="theme" onClick={toggleTheme}>
-            {theme === 'day' ? 'Voir de nuit' : 'Voir de jour'}
+          <h1>Touba <span>3D</span></h1>
+          <MoodPicker />
+          <button
+            type="button"
+            className="fold"
+            aria-expanded={panelOpen}
+            aria-label={panelOpen ? 'Réduire le panneau' : 'Ouvrir le panneau'}
+            onClick={() => setPanelOpen(!panelOpen)}
+          >
+            <Icon name={panelOpen ? 'down' : 'up'} />
           </button>
         </header>
-        <div className="panel-body" key={`${selectedId}-${destinationId}`}>
+        <div className="panel-body" hidden={!panelOpen} key={`${selectedId}-${destinationId}`}>
           {!selected ? (
-            <PlaceList />
+            <>
+              <PlaceList />
+              <QualityPicker />
+            </>
           ) : destinationId ? (
             <RoutePanel destination={selected} />
           ) : (
@@ -38,6 +54,11 @@ export default function App() {
           )}
         </div>
       </aside>
+      {tourStep !== null && <TourBar step={tourStep} />}
+      <div className="veil" data-ready={ready} aria-hidden={ready}>
+        <p>Touba</p>
+        <span>{ready ? '' : 'Préparation de la carte…'}</span>
+      </div>
     </div>
   )
 }

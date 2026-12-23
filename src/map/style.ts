@@ -1,42 +1,74 @@
 import { layers, namedFlavor, type Flavor } from '@protomaps/basemaps'
 import type { LineLayerSpecification, StyleSpecification } from 'maplibre-gl'
-import { MOSQUE_TILE_ID } from '../data/mosque'
-import type { Theme } from '../state/store'
+import { LANDMARK_TILE_IDS } from '../data/mosque'
+import type { Mood } from '../domain/mood'
 
 const SOURCE = 'touba'
 export const ROUTE_SOURCE = 'route'
 
-const PALETTES = {
-  day: {
-    flavor: { ...namedFlavor('light'), earth: '#efe3cf', background: '#efe3cf', buildings: '#dcc9aa' },
-    building: ['#ead9bd', '#dcc39b'],
-    route: { line: '#1660d8', casing: '#ffffff' },
-    sky: { 'sky-color': '#7fb4de', 'horizon-color': '#f6e6cb', 'fog-color': '#f3e4ca' },
-    light: { color: '#fff4e0', intensity: 0.35 },
-  },
-  night: {
-    flavor: { ...namedFlavor('dark'), earth: '#141a2b', background: '#141a2b', buildings: '#232c45' },
-    building: ['#2a3452', '#3a4468'],
-    route: { line: '#5fb4ff', casing: '#08122b' },
-    sky: { 'sky-color': '#070b18', 'horizon-color': '#28325a', 'fog-color': '#141a2b' },
-    light: { color: '#8fa3e0', intensity: 0.25 },
-  },
-} satisfies Record<Theme, {
+interface Palette {
   flavor: Flavor
   building: [string, string]
   route: { line: string; casing: string }
-  sky: Record<string, string>
+  sky: { sky: string; horizon: string }
   light: { color: string; intensity: number }
-}>
+}
 
-export function buildStyle(theme: Theme, baseUrl: string): StyleSpecification {
-  const palette = PALETTES[theme]
+/** Rues et sols accordés à la lumière de la scène 3D. */
+const streets = (sand: string, main: string, minor: string, edge: string, buildings: string, green: string) => ({
+  earth: sand, background: sand, buildings,
+  highway: main, major: main, link: main, minor_a: minor, minor_b: minor, other: minor, minor_service: minor, pedestrian: minor,
+  highway_casing_early: edge, highway_casing_late: edge, major_casing_early: edge, major_casing_late: edge,
+  link_casing: edge, minor_casing: edge, minor_service_casing: edge,
+  park_a: green, park_b: green, wood_a: green, wood_b: green, scrub_a: sand, scrub_b: sand, sand, beach: sand,
+  hospital: sand, school: sand, industrial: sand,
+})
+
+const PALETTES: Record<Mood, Palette> = {
+  dawn: {
+    flavor: { ...namedFlavor('light'), ...streets('#e2c3a6', '#a79a9c', '#efdac6', '#c6a48c', '#c9a98f', '#b9b68c') },
+    building: ['#efe2d6', '#d9c6b8'],
+    route: { line: '#1660d8', casing: '#ffffff' },
+    sky: { sky: '#6f93cf', horizon: '#f7d3bd' },
+    light: { color: '#ffe0c8', intensity: 0.35 },
+  },
+  day: {
+    flavor: { ...namedFlavor('light'), ...streets('#e6cda3', '#9d9a96', '#f4e6ca', '#cdb084', '#cdb189', '#b7bd84') },
+    building: ['#efe0c6', '#dcc39b'],
+    route: { line: '#1660d8', casing: '#ffffff' },
+    sky: { sky: '#2a78cc', horizon: '#dbe6ec' },
+    light: { color: '#fff4e0', intensity: 0.35 },
+  },
+  dusk: {
+    flavor: { ...namedFlavor('light'), ...streets('#cf9f7c', '#847684', '#e2b793', '#a97a60', '#b2846a', '#94905f') },
+    building: ['#e0ac86', '#c08763'],
+    route: { line: '#1450c0', casing: '#ffffff' },
+    sky: { sky: '#4a4f97', horizon: '#f6a873' },
+    light: { color: '#ffc194', intensity: 0.4 },
+  },
+  night: {
+    flavor: { ...namedFlavor('dark'), ...streets('#1b1f30', '#3a3b4b', '#2b2d3d', '#141726', '#151929', '#18261f') },
+    building: ['#2a3452', '#3a4468'],
+    route: { line: '#5fb4ff', casing: '#08122b' },
+    sky: { sky: '#050818', horizon: '#26305a' },
+    light: { color: '#8fa3e0', intensity: 0.25 },
+  },
+}
+
+/** La scène 3D se glisse juste avant : le trajet et les noms restent toujours lisibles. */
+export const FIRST_LAYER_ABOVE_SCENE = 'route-casing'
+export const SIMPLE_BUILDINGS = 'buildings-3d'
+
+export function buildStyle(mood: Mood, baseUrl: string): StyleSpecification {
+  const palette = PALETTES[mood]
   const base = layers(SOURCE, palette.flavor, { lang: 'fr' })
     // Nos propres lieux remplacent les points d'intérêt génériques, qui
     // demanderaient en plus une planche d'icônes à télécharger.
     .filter((layer) => layer.id !== 'pois' && layer.id !== 'roads_shields')
-  const firstLabel = base.findIndex((layer) => layer.type === 'symbol')
-  const split = firstLabel === -1 ? base.length : firstLabel
+    // Les limites administratives n'aident pas à s'orienter et passeraient devant la mosquée.
+    .filter((layer) => !layer.id.startsWith('boundaries'))
+    // De près, les noms de quartiers flotteraient devant les bâtiments.
+    .map((layer) => (layer.id.startsWith('places_') ? { ...layer, maxzoom: 16 } : layer))
 
   return {
     version: 8,
@@ -50,18 +82,21 @@ export function buildStyle(theme: Theme, baseUrl: string): StyleSpecification {
           '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noreferrer">Protomaps</a>',
       },
     },
-    sky: { ...palette.sky, 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.8 },
+    sky: {
+      'sky-color': palette.sky.sky, 'horizon-color': palette.sky.horizon, 'fog-color': palette.sky.horizon,
+      'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.8,
+    },
     light: { anchor: 'map', position: [1.3, 210, 40], ...palette.light },
     layers: [
-      ...base.slice(0, split),
+      ...base.filter((layer) => layer.type !== 'symbol'),
       {
-        id: 'buildings-3d',
+        id: SIMPLE_BUILDINGS,
         type: 'fill-extrusion',
         source: SOURCE,
         'source-layer': 'buildings',
         // Sous le zoom 15, les tuiles fusionnent tous les bâtiments en un seul.
         minzoom: 15,
-        filter: ['!=', ['id'], MOSQUE_TILE_ID],
+        filter: ['!', ['in', ['id'], ['literal', LANDMARK_TILE_IDS]]],
         paint: {
           'fill-extrusion-color': [
             'interpolate', ['linear'], ['%', ['id'], 7],
@@ -85,7 +120,7 @@ export function buildStyle(theme: Theme, baseUrl: string): StyleSpecification {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': palette.route[part], 'line-width': part === 'casing' ? 10 : 6 },
       })),
-      ...base.slice(split),
+      ...base.filter((layer) => layer.type === 'symbol'),
     ],
   }
 }

@@ -26,7 +26,7 @@ export const PLACES: readonly Place[] = [
       'Son fils et premier successeur, Mouhamadou Moustapha Mbacké, pose la première pierre le 4 mars 1932. Les matériaux arrivant en train jusqu’à Diourbel, il fait prolonger la voie ferrée jusqu’à Touba.',
       'Après lui, Mouhamadou Falilou Mbacké poursuit les travaux et inaugure la mosquée le 7 juin 1963. Deux minarets ont été ajoutés en 2013, ce qui porte leur nombre à sept.',
     ],
-    toVerify: 'Le modèle 3D est stylisé : la position des minarets et des coupoles est estimée d’après photos.',
+    toVerify: 'Le modèle 3D est stylisé : les contours au sol viennent d’OpenStreetMap, mais les façades, les coupoles et la place exacte des minarets sont estimées d’après photos.',
     sources: [WIKI_MOSQUE_FR, WIKI_MOSQUE_EN, osm('way/362222045')],
     onLandmark: true,
     camera: { zoom: 18, pitch: 68, bearing: -72 },

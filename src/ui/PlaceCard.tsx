@@ -1,4 +1,5 @@
 import { CATEGORIES, type Place } from '../domain/place'
+import { CATEGORY_ICONS, Icon } from './icons'
 
 interface Props {
   place: Place
@@ -13,11 +14,13 @@ export function PlaceCard({ place, onClose, onGo }: Props) {
         ← Tous les lieux
       </button>
       <p className="category" style={{ background: CATEGORIES[place.category].color }}>
+        <Icon name={CATEGORY_ICONS[place.category]} size={16} />
         {CATEGORIES[place.category].label}
       </p>
       <h2>{place.name}</h2>
       <p className="summary">{place.summary}</p>
       <button type="button" className="go" onClick={onGo}>
+        <Icon name="walk" />
         Y aller à pied
       </button>
       {place.story?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}

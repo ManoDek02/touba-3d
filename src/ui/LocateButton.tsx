@@ -1,12 +1,14 @@
 import { isInArea } from '../data/area'
 import { startLocating, stopLocating } from '../geolocation/geolocation'
 import { useAppStore } from '../state/store'
+import { Icon } from './icons'
 
 export function LocateButton() {
   const { geoStatus, position } = useAppStore()
   const on = geoStatus === 'active' || geoStatus === 'locating'
   return (
     <button type="button" className="locate" aria-pressed={on} onClick={on ? stopLocating : startLocating}>
+      <Icon name="locate" />
       {geoStatus === 'locating' && !position ? 'Recherche de votre position…' : on ? 'Arrêter la localisation' : 'Me localiser'}
     </button>
   )

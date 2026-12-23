@@ -4,34 +4,51 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { Protocol } from 'pmtiles'
 import { useEffect, useRef } from 'react'
 import { AREA, isInArea } from '../data/area'
-import { MOSQUE_ORIGIN } from '../data/mosque'
 import { PLACES } from '../data/places'
+import type { Mood } from '../domain/mood'
 import { CATEGORIES, filterPlaces, type Place } from '../domain/place'
-import { useAppStore, type Theme } from '../state/store'
-import { MosqueLayer } from './mosque/MosqueLayer'
-import { buildStyle, ROUTE_SOURCE } from './style'
+import type { Quality } from '../domain/quality'
+import { savedQuality } from '../state/quality'
+import { useAppStore } from '../state/store'
+import { CATEGORY_ICONS, createIconElement } from '../ui/icons'
+import { flyIn, measureFrames, reducedMotion, startView, viewPadding, wantsIntro } from './camera'
+import { SceneLayer } from './scene/SceneLayer'
+import { buildStyle, FIRST_LAYER_ABOVE_SCENE, ROUTE_SOURCE, SIMPLE_BUILDINGS } from './style'
 
 // Le worker est livré comme fichier à part : MapLibre doit connaître son adresse.
 setWorkerUrl(workerUrl)
 addProtocol('pmtiles', new Protocol().tile)
 
 const BASE_URL = new URL(import.meta.env.BASE_URL, window.location.origin).href
-const HOME = { zoom: 17, pitch: 66, bearing: -58 }
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** Au-delà de cette durée médiane par image, on passe à l'affichage allégé. */
+const SLOW_FRAME_MS = 48
+const TOUR_STEP_MS = 11_000
 
-/** Zone de la carte laissée libre par le panneau. */
-function viewPadding() {
-  return window.innerWidth < 720
-    ? { top: 60, bottom: window.innerHeight * 0.45, left: 0, right: 0 }
-    : { top: 60, bottom: 0, left: 380, right: 0 }
+/** (Ré)installe la scène 3D, par exemple quand le niveau de qualité change. */
+function installScene(map: MapLibreMap, mood: Mood, quality: Quality): SceneLayer {
+  if (map.getLayer('scene-3d')) map.removeLayer('scene-3d')
+  map.setLayoutProperty(SIMPLE_BUILDINGS, 'visibility', 'visible')
+  const scene = new SceneLayer({
+    mood,
+    quality,
+    onCityReady: () => map.setLayoutProperty(SIMPLE_BUILDINGS, 'visibility', 'none'),
+  })
+  map.addLayer(scene, FIRST_LAYER_ABOVE_SCENE)
+  // Pour mesurer ou inspecter la scène depuis la console, en développement seulement.
+  if (import.meta.env.DEV) Object.assign(window, { touba: { map, scene } })
+  return scene
 }
 
-function applyTheme(map: MapLibreMap, theme: Theme) {
-  map.once('style.load', () => {
-    map.addLayer(new MosqueLayer(theme))
-    drawRoute(map)
-  })
-  map.setStyle(buildStyle(theme, BASE_URL), { diff: false })
+/** Applique les couleurs d'une ambiance sans recharger la carte ni la scène. */
+function paintMood(map: MapLibreMap, mood: Mood) {
+  const style = buildStyle(mood, BASE_URL)
+  for (const layer of style.layers) {
+    for (const [name, value] of Object.entries(layer.paint ?? {})) {
+      map.setPaintProperty(layer.id, name as Parameters<MapLibreMap['setPaintProperty']>[1], value)
+    }
+  }
+  if (style.sky) map.setSky(style.sky)
+  if (style.light) map.setLight(style.light)
 }
 
 function currentPath() {
@@ -41,7 +58,7 @@ function currentPath() {
 
 function drawRoute(map: MapLibreMap) {
   const coordinates = currentPath().map(([lng, lat]) => [lng, lat])
-  // La source n'existe pas tant que le style charge : applyTheme rappellera alors.
+  // La source n'existe pas tant que le style charge : il sera dessiné à la fin du chargement.
   map.getSource<GeoJSONSource>(ROUTE_SOURCE)?.setData({
     type: 'FeatureCollection',
     features: coordinates.length < 2
@@ -60,7 +77,7 @@ function createUserMarker() {
 }
 
 function createMarker(place: Place, onSelect: (id: string) => void) {
-  const { color, icon } = CATEGORIES[place.category]
+  const { color } = CATEGORIES[place.category]
   const button = document.createElement('button')
   button.type = 'button'
   button.className = place.onLandmark ? 'marker is-landmark' : 'marker'
@@ -68,8 +85,11 @@ function createMarker(place: Place, onSelect: (id: string) => void) {
   button.title = place.name
   const pin = document.createElement('span')
   pin.className = 'marker-pin'
-  pin.textContent = icon
-  button.append(pin)
+  pin.append(createIconElement(CATEGORY_ICONS[place.category], 20))
+  const label = document.createElement('span')
+  label.className = 'marker-label'
+  label.textContent = place.name
+  button.append(label, pin)
   button.addEventListener('click', (event) => {
     event.stopPropagation()
     onSelect(place.id)
@@ -83,26 +103,33 @@ function createMarker(place: Place, onSelect: (id: string) => void) {
   return marker
 }
 
-export function MapView() {
+export function MapView({ onReady }: { onReady: () => void }) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markers = useRef(new Map<string, Marker>())
   const userMarker = useRef<Marker | null>(null)
-  const { selectedId, category, query, theme, select, position, routeState, origin, destinationId } =
-    useAppStore()
+  const sceneRef = useRef<SceneLayer | null>(null)
+  const readyRef = useRef(onReady)
+  const {
+    selectedId, category, query, mood, quality, select, position, routeState, origin, destinationId,
+    tourStep, tourPaused, goToTourStep, setTourPaused, setQuality,
+  } = useAppStore()
   const located = position !== null && isInArea(position.lngLat)
   const routeReady = routeState.status === 'ready'
 
   useEffect(() => {
+    const intro = wantsIntro()
     const map = new MapLibreMap({
       container: container.current!,
-      center: [MOSQUE_ORIGIN[0], MOSQUE_ORIGIN[1]],
-      ...HOME,
+      style: buildStyle(useAppStore.getState().mood, BASE_URL),
+      ...startView(intro),
       minZoom: 12,
-      maxPitch: 78,
+      maxPitch: 80,
       maxBounds: [[AREA.west, AREA.south], [AREA.east, AREA.north]],
       canvasContextAttributes: { antialias: true },
       attributionControl: { compact: true },
+      // Au-delà, l'œil ne gagne presque rien et la carte graphique peine.
+      pixelRatio: Math.min(window.devicePixelRatio, 2),
     })
     map.setPadding(viewPadding())
     map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right')
@@ -111,22 +138,50 @@ export function MapView() {
       const state = useAppStore.getState()
       if (!state.destinationId) state.select(null)
     })
+    // Reprendre la main sur la carte suspend la visite guidée.
+    const pause = () => {
+      if (useAppStore.getState().tourStep !== null) setTourPaused(true)
+    }
+    for (const gesture of ['mousedown', 'touchstart', 'wheel'] as const) map.on(gesture, pause)
     mapRef.current = map
+
+    let stopMeasure = () => {}
+    map.once('load', () => {
+      const state = useAppStore.getState()
+      sceneRef.current = installScene(map, state.mood, state.quality)
+      drawRoute(map)
+      readyRef.current()
+      if (!intro) return
+      flyIn(map)
+      stopMeasure = measureFrames(map, 5000, (median) => {
+        if (median > SLOW_FRAME_MS && savedQuality() === null) setQuality('low')
+      })
+    })
 
     const current = markers.current
     for (const place of PLACES) current.set(place.id, createMarker(place, select).addTo(map))
 
     return () => {
+      stopMeasure()
+      sceneRef.current = null
       current.clear()
       userMarker.current = null
       mapRef.current = null
       map.remove()
     }
-  }, [select])
+  }, [select, setTourPaused, setQuality])
 
   useEffect(() => {
-    if (mapRef.current) applyTheme(mapRef.current, theme)
-  }, [theme])
+    // Avant la fin du chargement, la carte lit directement l'ambiance de départ.
+    if (!mapRef.current || !sceneRef.current) return
+    paintMood(mapRef.current, mood)
+    sceneRef.current.setMood(mood, !reducedMotion())
+  }, [mood])
+
+  useEffect(() => {
+    if (!mapRef.current || !sceneRef.current) return
+    sceneRef.current = installScene(mapRef.current, useAppStore.getState().mood, quality)
+  }, [quality])
 
   useEffect(() => {
     const visible = new Set(filterPlaces(PLACES, query, category).map((place) => place.id))
@@ -150,6 +205,26 @@ export function MapView() {
       duration: reducedMotion() ? 0 : 2600,
     })
   }, [selectedId])
+
+  // Visite guidée : on tourne lentement autour du lieu, puis on passe au suivant.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || tourStep === null || tourPaused || reducedMotion()) return
+    const orbit = () => {
+      orbiting = true
+      map.easeTo({ bearing: map.getBearing() + 50, duration: TOUR_STEP_MS, easing: (t) => t })
+    }
+    // Laisse d'abord finir le vol lancé par le choix du lieu.
+    let orbiting = false
+    const begin = setTimeout(orbit, 2700)
+    const next = setTimeout(() => goToTourStep(tourStep + 1), 2700 + TOUR_STEP_MS)
+    return () => {
+      clearTimeout(begin)
+      clearTimeout(next)
+      // Une pause pendant le vol le laisse arriver jusqu'au lieu.
+      if (orbiting) map.stop()
+    }
+  }, [tourStep, tourPaused, goToTourStep])
 
   useEffect(() => {
     if (mapRef.current) drawRoute(mapRef.current)
