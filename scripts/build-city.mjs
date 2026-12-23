@@ -1,14 +1,21 @@
 // Construit public/data/city.bin : bâtiments, arbres et lampadaires de la scène 3D,
-// d'après les tuiles déjà présentes dans le projet (aucun accès réseau).
-// Usage : npm run data:city — le format est décrit dans src/map/scene/cityData.ts
+// d'après les tuiles du projet (OpenStreetMap), complétées par les contours de Microsoft.
+// Usage : npm run data:city -- 033303021.csv.gz
+// Ce fichier (16 Mo, secteur 033303021, région Senegal) est listé dans
+// https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv
+// Le format est décrit dans src/map/scene/cityData.ts
 import { openSync, readSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { classifyRings, VectorTile } from '@mapbox/vector-tile'
 import { PbfReader } from 'pbf'
 import { PMTiles } from 'pmtiles'
+import { readExtraBuildings } from './extra-buildings.mjs'
+
+const extraFile = process.argv[2]
+if (!extraFile) throw new Error('Indiquez le fichier de Microsoft : voir l’en-tête de ce script')
 
 const ORIGIN = [-15.87555, 14.8632] // MOSQUE_ORIGIN
-const CHUNK_M = 1000
+const CHUNK_M = 500
 const ZOOM = 15
 const LAMP_SPACING_M = 42
 // Dessinés à la main dans src/map/scene/mosque : la mosquée et ses annexes.
@@ -40,6 +47,8 @@ const area = (ring) =>
 const buildings = new Map()
 const trees = new Map()
 const lamps = new Map()
+const roads = []
+const cemeteries = []
 
 const { minLon, minLat, maxLon, maxLat } = await tiles.getHeader()
 for (let tx = Math.floor(mercX(minLon) * n); tx <= mercX(maxLon) * n; tx++) {
@@ -64,12 +73,23 @@ for (let tx = Math.floor(mercX(minLon) * n); tx <= mercX(maxLon) * n; tx++) {
       // Un bâtiment à cheval sur deux tuiles y figure deux fois : on garde le plus complet.
       if (total > (buildings.get(feature.id)?.total ?? 0)) buildings.set(feature.id, { total, rings })
     }
+    for (let i = 0; i < (layers.landuse?.length ?? 0); i++) {
+      const feature = layers.landuse.feature(i)
+      if (feature.type !== 3 || feature.properties.kind !== 'cemetery') continue
+      for (const [outer] of classifyRings(feature.loadGeometry())) cemeteries.push(outer.map((p) => toMeters(p, feature.extent)))
+    }
     for (let i = 0; i < (layers.pois?.length ?? 0); i++) {
       const feature = layers.pois.feature(i)
       if (feature.properties.kind === 'tree') trees.set(feature.id, toMeters(feature.loadGeometry()[0][0], feature.extent))
     }
     for (let i = 0; i < (layers.roads?.length ?? 0); i++) {
       const feature = layers.roads.feature(i)
+      if (['highway', 'major_road', 'minor_road'].includes(feature.properties.kind)) {
+        for (const line of feature.loadGeometry()) {
+          const points = line.map((p) => toMeters(p, feature.extent))
+          for (let k = 1; k < points.length; k++) roads.push([points[k - 1], points[k]])
+        }
+      }
       if (feature.properties.kind !== 'major_road') continue
       for (const line of feature.loadGeometry()) {
         let walked = 0
@@ -99,7 +119,13 @@ const chunkAt = ([x, y]) => {
   if (!chunks.has(key)) chunks.set(key, { cx, cy, rings: [], trees: [], lamps: [] })
   return chunks.get(key)
 }
-for (const { rings } of buildings.values()) for (const ring of rings) chunkAt(ring[0]).rings.push(ring)
+const known = [...buildings.values()].flatMap(({ rings }) => rings)
+const extra = readExtraBuildings(extraFile, {
+  known, roads, cemeteries, area,
+  bounds: { minLon, minLat, maxLon, maxLat },
+  project: ([lng, lat]) => [(mercX(lng) - origin[0]) * metersPerWorld, (origin[1] - mercY(lat)) * metersPerWorld],
+})
+for (const ring of [...known, ...extra]) chunkAt(ring[0]).rings.push(ring)
 for (const tree of trees.values()) chunkAt(tree).trees.push(tree)
 for (const lamp of lamps.values()) chunkAt(lamp).lamps.push(lamp)
 
@@ -119,4 +145,4 @@ if (body.some((v) => Math.abs(v) > 32767)) throw new Error('Coordonnée hors du 
 
 const output = Buffer.concat([Buffer.from(Int32Array.from(header).buffer), Buffer.from(Int16Array.from(body).buffer)])
 writeFileSync(path('data/city.bin'), output)
-console.log(`${buildings.size} bâtiments, ${trees.size} arbres, ${lamps.size} lampadaires, ${chunks.size} blocs, ${Math.round(output.length / 1024)} Ko`)
+console.log(`${known.length + extra.length} bâtiments, ${trees.size} arbres, ${lamps.size} lampadaires, ${chunks.size} blocs, ${Math.round(output.length / 1024)} Ko`)

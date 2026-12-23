@@ -152,15 +152,16 @@ export function createCityKit(light: Lighting) {
   const palm = palmGeometry()
   return (chunk: CityChunk): THREE.Group => {
     const group = new THREE.Group()
-    if (chunk.buildings.length > 0) {
-      const mesh = new THREE.Mesh(buildingGeometry(chunk.buildings), building)
+    const { buildings, trees } = chunk.read()
+    if (buildings.length > 0) {
+      const mesh = new THREE.Mesh(buildingGeometry(buildings), building)
       mesh.castShadow = true
       mesh.receiveShadow = true
       group.add(mesh)
     }
     // Les photos montrent des palmiers autour de la mosquée. Ailleurs, l'essence est inconnue.
-    const near = chunk.trees.filter((point) => Math.hypot(...point) < PALMS_WITHIN_M)
-    const others = chunk.trees.filter((point) => Math.hypot(...point) >= PALMS_WITHIN_M)
+    const near = trees.filter((point) => Math.hypot(...point) < PALMS_WITHIN_M)
+    const others = trees.filter((point) => Math.hypot(...point) >= PALMS_WITHIN_M)
     if (near.length > 0) group.add(scatter(near, palm, plant))
     if (others.length > 0) group.add(scatter(others, tree, plant))
     return group

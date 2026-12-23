@@ -41,7 +41,13 @@ Avec l'outil [pmtiles](https://github.com/protomaps/go-pmtiles) et une date réc
 pmtiles extract https://build.protomaps.com/AAAAMMJJ.pmtiles public/tiles/touba.pmtiles --bbox=-15.95,14.77,-15.80,14.92 --maxzoom=15
 ```
 
-Puis mettre à jour les rues avec `npm run data:roads` et la ville 3D avec `npm run data:city`.
+Puis mettre à jour les rues avec `npm run data:roads` et la ville 3D avec
+`npm run data:city -- 033303021.csv.gz`. Ce fichier de Microsoft (16 Mo) n'est pas dans le projet :
+l'en-tête de `scripts/build-city.mjs` dit où le trouver.
+
+La ville compte 173 122 bâtiments : 51 394 viennent d'OpenStreetMap, la référence, et 121 728 des
+contours que Microsoft détecte sur des images satellite (licence ODbL). Ceux-ci peuvent contenir des
+erreurs. `src/map/scene/CityStream.ts` ne construit que les environs du visiteur.
 
 ## Rendu 3D
 

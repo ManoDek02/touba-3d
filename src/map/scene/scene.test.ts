@@ -2,22 +2,37 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ESPLANADE_LOCAL, GALLERY_LOCAL, MOSQUE_FOOTPRINT, MOSQUE_ORIGIN } from '../../data/mosque'
+import { PLACES } from '../../data/places'
 import { toLocal } from '../../domain/geo'
 import { buildStyle, FIRST_LAYER_ABOVE_SCENE } from '../style'
 import { buildingGeometry, guessHeight } from './buildingGeometry'
-import { decodeCity } from './cityData'
+import { decodeCity, type CityChunk } from './cityData'
+import { CityStream } from './CityStream'
 import { sunDirection } from './lighting'
 import { mergeByMaterial } from './mergeByMaterial'
 import { isFree, isInside } from './mosque/esplanade'
 import { offsetOutline } from './mosque/walls'
 
 const file = readFileSync('public/data/city.bin')
-const city = decodeCity(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer)
+const city = decodeCity(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer).map((chunk) => ({ ...chunk, ...chunk.read() }))
 
 describe('city.bin', () => {
   it('contient la ville entière', () => {
-    expect(city.reduce((sum, chunk) => sum + chunk.buildings.length, 0)).toBeGreaterThan(50_000)
+    expect(city.reduce((sum, chunk) => sum + chunk.buildings.length, 0)).toBeGreaterThan(120_000)
     expect(city.reduce((sum, chunk) => sum + chunk.trees.length, 0)).toBeGreaterThan(5_000)
+    expect(city.reduce((sum, chunk) => sum + chunk.lamps.length, 0)).toBeGreaterThan(5_000)
+  })
+  it('lit chaque point dans son bloc', () => {
+    for (const { center, lamps, trees } of city) {
+      for (const [x, y] of [...lamps, ...trees]) expect(Math.max(Math.abs(x - center[0]), Math.abs(y - center[1]))).toBeLessThan(251)
+    }
+  })
+  it('remplit les quartiers fondateurs', () => {
+    for (const id of ['darou-salam', 'ndame', 'guede-bousso', 'palais-ndiouga-kebe']) {
+      const [x, y] = toLocal(PLACES.find((place) => place.id === id)!.position, MOSQUE_ORIGIN)
+      const around = city.flatMap((chunk) => chunk.buildings).filter(([p]) => Math.hypot(p[0] - x, p[1] - y) < 500)
+      expect(around.length, id).toBeGreaterThan(150)
+    }
   })
   it('laisse la place à notre modèle de la mosquée', () => {
     const footprint = MOSQUE_FOOTPRINT.map((p) => toLocal(p, MOSQUE_ORIGIN))
@@ -87,4 +102,37 @@ it('seuls le trajet et les noms de quartiers passent devant la scène 3D', () =>
   const above = layers.slice(layers.findIndex((layer) => layer.id === FIRST_LAYER_ABOVE_SCENE))
   expect(above.filter((layer) => layer.type !== 'symbol').map((layer) => layer.id)).toEqual(['route-casing', 'route-line'])
   expect(above.filter((layer) => layer.id.startsWith('roads_'))).toEqual([])
+})
+
+describe('CityStream', () => {
+  const line: CityChunk[] = Array.from({ length: 20 }, (_, i) => ({
+    center: [i * 500, 0], lamps: [], read: () => ({ buildings: [], trees: [] }),
+  }))
+  const settle = (stream: { onSettled?: () => void }) => new Promise<void>((resolve) => (stream.onSettled = resolve))
+
+  it('construit du plus proche au plus loin, puis libère ce qui est derrière', async () => {
+    const order: number[] = []
+    const states: string[] = []
+    const hooks: { onSettled?: () => void } = {}
+    const stream = new CityStream(line, (chunk) => {
+      order.push(chunk.center[0])
+      return new THREE.Group()
+    }, (state) => {
+      states.push(state)
+      if (state === 'settled') hooks.onSettled?.()
+    })
+
+    let done = settle(hooks)
+    stream.moveTo([0, 0], 1200)
+    await done
+    expect(order).toEqual([0, 500, 1000])
+    expect(states.at(-2)).toBe('near')
+
+    done = settle(hooks)
+    stream.moveTo([8000, 0], 1200)
+    await done
+    expect(order.slice(3, 4)).toEqual([8000])
+    expect(stream.size).toBe(5)
+    expect(stream.group.children).toHaveLength(5)
+  })
 })

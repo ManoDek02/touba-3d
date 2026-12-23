@@ -82,7 +82,7 @@ export function buildStyle(mood: Mood, baseUrl: string): StyleSpecification {
         type: 'vector',
         url: `pmtiles://${baseUrl}tiles/touba.pmtiles`,
         attribution:
-          '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noreferrer">Protomaps</a>',
+          '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noreferrer">Microsoft</a> · <a href="https://protomaps.com" target="_blank" rel="noreferrer">Protomaps</a>',
       },
     },
     sky: {

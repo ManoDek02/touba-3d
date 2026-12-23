@@ -5,6 +5,7 @@ import { MOSQUE_ANGLE, MOSQUE_ORIGIN } from '../../data/mosque'
 import type { Mood } from '../../domain/mood'
 import type { Quality } from '../../domain/quality'
 import { createCityKit } from './city'
+import { CityStream } from './CityStream'
 import { decodeCity, type CityChunk } from './cityData'
 import { createGlows, type Glow } from './glow'
 import { createGround } from './ground'
@@ -15,8 +16,8 @@ import { createSky } from './sky'
 
 const SHADOW_MAP_PX = 2048
 const MOOD_FADE_MS = 1400
-/** Temps accordé à la construction de la ville entre deux images. */
-const BUILD_BUDGET_MS = 7
+/** Rayon de ville construit autour du visiteur : multiple du recul de la caméra, minimum et maximum en mètres. */
+const CITY_RADIUS = { high: [2.2, 3200, 5000], low: [1.2, 900, 1800] } as const
 /** Zooms entre lesquels les bâtiments sortent de terre. */
 const CITY_RISE = [13.6, 14.6] as const
 
@@ -68,6 +69,7 @@ export class SceneLayer implements CustomLayerInterface {
   private readonly fog = new THREE.Fog('#ffffff', 1, 2)
   private readonly sky: ReturnType<typeof createSky>
   private readonly city = new THREE.Group()
+  private stream: CityStream | null = null
   private readonly glowRanges: { value: number }[] = []
   private readonly shadowArea = { x: NaN, z: NaN, half: 0 }
 
@@ -105,7 +107,8 @@ export class SceneLayer implements CustomLayerInterface {
     mosque.add(this.glow(glows, '#ffc27a', false), this.glow(pools, '#ffb163', true))
     mosque.rotation.y = MOSQUE_ANGLE
     this.scene.add(this.sky.mesh, createGround(this.light), mosque, this.city, this.sun, this.sun.target, this.ambient)
-    if (this.detailed) void this.buildCity()
+    this.city.visible = false
+    void this.startCity()
   }
 
   setMood(mood: Mood, animate: boolean) {
@@ -122,8 +125,7 @@ export class SceneLayer implements CustomLayerInterface {
     return mesh
   }
 
-  /** Construit la ville par petites tranches, du centre vers les bords, sans figer la carte. */
-  private async buildCity() {
+  private async startCity() {
     let chunks: CityChunk[]
     try {
       chunks = await loadCity()
@@ -131,23 +133,26 @@ export class SceneLayer implements CustomLayerInterface {
       console.warn('Ville détaillée indisponible, la version simple reste affichée.', error)
       return
     }
-    const queue = [...chunks].sort((a, b) => Math.hypot(...a.center) - Math.hypot(...b.center))
-    const build = createCityKit(this.light)
-    this.city.visible = false
-    while (queue.length > 0) {
-      const start = performance.now()
-      while (queue.length > 0 && performance.now() - start < BUILD_BUDGET_MS) this.city.add(build(queue.shift()!))
-      await new Promise((resolve) => setTimeout(resolve))
-      if (this.removed) return
+    if (this.removed) return
+    let shaded = false
+    this.stream = new CityStream(chunks, createCityKit(this.light), (state) => {
+      if (!this.city.visible && state !== 'partial') {
+        this.city.visible = true
+        this.options.onCityReady()
+      }
+      // Les ombres coûtent cher : on ne les refait qu'une fois tout en place.
+      if (state !== 'partial' && (state === 'settled' || !shaded)) this.shadowArea.half = 0
+      shaded ||= state !== 'partial'
+      this.map?.triggerRepaint()
+    })
+    this.city.add(this.stream.group)
+    if (this.detailed) {
+      const lamps = chunks.flatMap((chunk) => chunk.lamps)
+      this.scene.add(
+        this.glow(lamps.map(([x, y]): Glow => [x, 0.25, -y, 17, 0.42]), '#ff9d45', true),
+        this.glow(lamps.map(([x, y]): Glow => [x, 7, -y, 3, 0.85]), '#ffc889', false),
+      )
     }
-    const lamps = chunks.flatMap((chunk) => chunk.lamps)
-    this.scene.add(
-      this.glow(lamps.map(([x, y]): Glow => [x, 0.25, -y, 17, 0.42]), '#ff9d45', true),
-      this.glow(lamps.map(([x, y]): Glow => [x, 7, -y, 3, 0.85]), '#ffc889', false),
-    )
-    this.city.visible = true
-    this.shadowArea.half = 0
-    this.options.onCityReady()
     this.map?.triggerRepaint()
   }
 
@@ -215,6 +220,10 @@ export class SceneLayer implements CustomLayerInterface {
     this.sky.haze.value.set(camera.position.y, this.fog.near, this.fog.far)
     for (const range of this.glowRanges) range.value = distance * 3 + 3500
 
+    const [reach, min, max] = CITY_RADIUS[this.options.quality]
+    // De très haut, les bâtiments sont à plat : inutile d'en construire davantage.
+    if (map.getZoom() > CITY_RISE[0] - 0.4) this.stream?.moveTo([x, -z], THREE.MathUtils.clamp(distance * reach, min, max))
+
     const rise = THREE.MathUtils.smoothstep(map.getZoom(), ...CITY_RISE)
     this.city.scale.y = Math.max(rise, 0.001)
 
@@ -235,6 +244,7 @@ export class SceneLayer implements CustomLayerInterface {
 
   onRemove() {
     this.removed = true
+    this.stream?.stop()
     this.scene.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return
       object.geometry.dispose()
