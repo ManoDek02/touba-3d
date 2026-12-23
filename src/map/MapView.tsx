@@ -18,6 +18,7 @@ import { flyIn, measureFrames, reducedMotion, startView, viewPadding, wantsIntro
 import { SceneLayer } from './scene/SceneLayer'
 import { buildStyle, FIRST_LAYER_ABOVE_SCENE, ROUTE_SOURCE, SIMPLE_BUILDINGS, TILES_PATH } from './style'
 import { openTiles } from './tileFile'
+import { Walker } from './walk/Walker'
 
 // Le worker est livré comme fichier à part : MapLibre doit connaître son adresse.
 setWorkerUrl(workerUrl)
@@ -147,7 +148,7 @@ export function MapView({ onReady }: { onReady: () => void }) {
   const {
     selectedId, category, query, mood, quality, select, position, routeState, origin, destinationId,
     tourStep, tourPaused, goToTourStep, setTourPaused, setQuality,
-    points, draft, incoming,
+    points, draft, incoming, walking,
   } = useAppStore()
   const located = position !== null && isInArea(position.lngLat)
   const routeReady = routeState.status === 'ready'
@@ -171,7 +172,7 @@ export function MapView({ onReady }: { onReady: () => void }) {
     // Pendant un trajet, toucher la carte pour l'explorer ne doit pas le fermer.
     map.on('click', ({ lngLat }) => {
       const state = useAppStore.getState()
-      if (state.incoming) return
+      if (state.incoming || state.walking) return
       if (state.draft) {
         if (isInArea([lngLat.lng, lngLat.lat])) state.updateDraft({ position: [lngLat.lng, lngLat.lat] })
         return
@@ -338,6 +339,18 @@ export function MapView({ onReady }: { onReady: () => void }) {
       if (orbiting) map.stop()
     }
   }, [tourStep, tourPaused, goToTourStep])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !walking) return
+    const pins = [...markers.current.values()]
+    for (const pin of pins) pin.remove()
+    const walker = new Walker(map, () => sceneRef.current)
+    return () => {
+      walker.stop()
+      for (const pin of pins) pin.addTo(map)
+    }
+  }, [walking])
 
   useEffect(() => {
     if (mapRef.current) drawRoute(mapRef.current)

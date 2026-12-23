@@ -18,11 +18,12 @@ import { PointEditor } from './ui/PointEditor'
 import { QualityPicker } from './ui/QualityPicker'
 import { RoutePanel } from './ui/RoutePanel'
 import { TourBar } from './ui/TourBar'
+import { WalkBar } from './ui/WalkBar'
 
 export default function App() {
   const {
     selectedId, select, mood, destinationId, origin, goTo, setOrigin, panelOpen, setPanelOpen, tourStep,
-    points, draft, incoming, startDraft,
+    points, draft, incoming, startDraft, walking,
   } = useAppStore()
   const [ready, setReady] = useState(false)
   useMeetingLink()
@@ -38,12 +39,12 @@ export default function App() {
   }
 
   return (
-    <div className="app" data-theme={mood === 'night' ? 'night' : 'day'}>
+    <div className="app" data-walking={walking} data-theme={mood === 'night' ? 'night' : 'day'}>
       <MapView onReady={() => {
         setReady(true)
         prepareOffline()
       }} />
-      <aside className="panel" data-open={panelOpen} hidden={tourStep !== null}>
+      <aside className="panel" data-open={panelOpen} hidden={tourStep !== null || walking}>
         <header>
           <h1>Touba <span>3D</span></h1>
           <MoodPicker />
@@ -79,6 +80,7 @@ export default function App() {
         </div>
       </aside>
       {tourStep !== null && <TourBar step={tourStep} />}
+      {walking && <WalkBar />}
       <div className="veil" data-ready={ready} aria-hidden={ready}>
         <p>Touba</p>
         <span>{ready ? '' : 'Préparation de la carte…'}</span>

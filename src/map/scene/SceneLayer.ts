@@ -11,6 +11,7 @@ import { createGlows, type Glow } from './glow'
 import { createGround } from './ground'
 import { Lighting } from './lighting'
 import { buildMosque } from './mosque/buildMosque'
+import { crowd } from './mosque/esplanade'
 import { createMosqueMaterials } from './mosque/materials'
 import { createSky } from './sky'
 
@@ -20,6 +21,17 @@ const MOOD_FADE_MS = 1400
 const CITY_RADIUS = { high: [2.2, 3200, 5000], low: [1.2, 900, 1800] } as const
 /** Zooms entre lesquels les bâtiments sortent de terre. */
 const CITY_RISE = [13.6, 14.6] as const
+
+/** Distances dessinées à hauteur d'homme : du mur que l'on frôle jusqu'à la brume. */
+const CLOSE_UP_M = [0.3, 9000] as const
+
+/** Change les distances proche et lointaine d'une matrice de projection, en mètres. */
+function setDepthRange({ elements: e }: THREE.Matrix4, near: number, far: number) {
+  const unitsPerMeter = Math.hypot(e[3], e[7], e[11])
+  const slope = (far + near) / (far - near)
+  for (const i of [3, 7, 11, 15]) e[i - 1] = e[i] * slope
+  e[14] -= ((2 * far * near) / (far - near)) * unitsPerMeter
+}
 
 let created = 0
 
@@ -62,6 +74,9 @@ export class SceneLayer implements CustomLayerInterface {
   private readonly glowRanges: { value: number }[] = []
   private readonly shadowArea = { x: NaN, z: NaN, half: 0 }
 
+  /** Vrai à hauteur d'homme : MapLibre arrêterait alors le décor à 150 m. */
+  closeUp = false
+
   private map: MapLibreMap | null = null
   private renderer: THREE.WebGLRenderer | null = null
   private mood: Mood
@@ -85,6 +100,18 @@ export class SceneLayer implements CustomLayerInterface {
     this.scene.fog = this.fog
     this.ready = new Promise((resolve) => (this.markReady = resolve))
     this.complete = new Promise((resolve) => (this.markComplete = resolve))
+  }
+
+  /** Position de l'œil en mètres : plan de la mosquée, tourné de `angle`, puis altitude. */
+  eye(angle: number): [x: number, y: number, altitude: number] {
+    const { x, y, z } = this.camera.position
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+    return [x * cos - z * sin, -x * sin - z * cos, y]
+  }
+
+  /** Places des pèlerins affichés, absents en mode allégé. */
+  get people() {
+    return this.detailed ? crowd() : []
   }
 
   private get detailed() {
@@ -235,6 +262,7 @@ export class SceneLayer implements CustomLayerInterface {
     // MapLibre fournit une seule matrice. On en déduit la position de l'œil, dont
     // three.js a besoin pour les reflets, la brume et le tri des objets.
     const projection = new THREE.Matrix4().fromArray(Array.from(defaultProjectionData.mainMatrix)).multiply(this.modelMatrix)
+    if (this.closeUp) setDepthRange(projection, ...CLOSE_UP_M)
     const eye = new THREE.Vector4(0, 0, 1, 0).applyMatrix4(projection.clone().invert())
     camera.position.set(eye.x / eye.w, eye.y / eye.w, eye.z / eye.w)
     camera.projectionMatrix.copy(projection).multiply(new THREE.Matrix4().makeTranslation(camera.position))

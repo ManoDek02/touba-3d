@@ -62,6 +62,9 @@ contexte WebGL de MapLibre. L'itinéraire et les noms de quartiers passent toujo
   `carte-visible`, `ville-visible` et `ville-complete` se lisent dans l'onglet Performance.
 - **Affichage détaillé ou allégé** : choisi selon l'appareil, corrigé si la carte manque
   de fluidité une fois la ville construite, et réglable en bas de la liste des lieux.
+- **Promenade sur le parvis** : `src/map/walk`. `Walker` pose la caméra à hauteur d'yeux, `area.ts`
+  dit où l'on peut marcher, `look.ts` traduit les mouvements du téléphone. MapLibre n'y dessine que
+  les rues, et `SceneLayer.closeUp` prolonge le décor au-delà de ses 150 m.
 - **Visites guidées** : `src/data/tour.ts` en définit deux ; en ajouter une suffit à l'afficher.
 - **Déboguer** : `window.touba` donne la carte et la scène, en développement seulement.
 

@@ -405,3 +405,54 @@ button:disabled { opacity: 0.5; cursor: default; }
 .offline small { color: var(--muted); }
 .offline[data-state='ready'] .icon { color: var(--accent); }
 .offline .hint { margin-top: 8px; }
+
+/* Promenade à hauteur d'homme */
+.tour-start.is-walk { background: linear-gradient(120deg, #8a4b12, #a3246b); }
+.app[data-walking='true'] :is(.marker, .me, .maplibregl-ctrl-top-right) { display: none; }
+.app[data-walking='true'] .map { touch-action: none; cursor: grab; }
+.walk {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: calc(100% - 24px);
+  padding: 10px 12px 10px 20px;
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: 0 10px 32px rgb(10 6 2 / 35%);
+}
+.walk p { margin: 0; font-size: 0.9375rem; text-wrap: balance; }
+.walk-controls { display: flex; align-items: center; gap: 8px; }
+.walk .round[aria-pressed='true'] { background: var(--gold); color: var(--surface); }
+.stick {
+  position: absolute;
+  bottom: 44px;
+  left: 28px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 132px;
+  height: 132px;
+  background: rgb(18 24 42 / 38%);
+  border: 2px solid rgb(255 255 255 / 55%);
+  border-radius: 50%;
+  touch-action: none;
+}
+.stick span {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  background: #fffaf1;
+  border-radius: 50%;
+  color: #17694a;
+  box-shadow: 0 4px 14px rgb(10 6 2 / 40%);
+}
+@media (max-width: 719px) {
+  .walk { top: 12px; bottom: auto; flex-direction: column; gap: 8px; width: calc(100% - 24px); padding: 10px 14px; }
+  .walk p { text-align: center; }
+}
+.app[data-walking='true'] .maplibregl-ctrl-bottom-right { bottom: 0; }

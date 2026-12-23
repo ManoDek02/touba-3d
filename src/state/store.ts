@@ -62,6 +62,10 @@ interface AppState {
   /** Étape de la visite guidée, ou null hors visite. */
   tourStep: number | null
   tourPaused: boolean
+  /** Promenade à hauteur d'homme sur le parvis. */
+  walking: boolean
+  startWalk: () => void
+  stopWalk: () => void
   geoStatus: GeoStatus
   position: UserPosition | null
   destinationId: string | null
@@ -114,7 +118,7 @@ export const useAppStore = create<AppState>()((set) => ({
       destinationId: null,
       origin: origin === kind ? 'me' : origin,
     })),
-  setIncoming: (incoming) => set({ incoming, ...(incoming && { draft: null, destinationId: null, tourStep: null, panelOpen: true }) }),
+  setIncoming: (incoming) => set({ incoming, ...(incoming && { draft: null, destinationId: null, tourStep: null, walking: false, panelOpen: true }) }),
   acceptIncoming: () =>
     set(({ incoming, points }) =>
       incoming && incoming !== 'invalid'
@@ -130,6 +134,9 @@ export const useAppStore = create<AppState>()((set) => ({
   tour: 'mosquee',
   tourStep: null,
   tourPaused: false,
+  walking: false,
+  startWalk: () => set({ walking: true, tourStep: null, selectedId: null, destinationId: null, draft: null }),
+  stopWalk: () => set({ walking: false }),
   geoStatus: 'off',
   position: null,
   destinationId: null,

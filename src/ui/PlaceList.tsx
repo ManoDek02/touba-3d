@@ -15,7 +15,7 @@ const TOUR_IDS = Object.keys(TOURS) as TourId[]
 const CATEGORY_KEYS = Object.keys(CATEGORIES) as Category[]
 
 export function PlaceList() {
-  const { query, category, setQuery, setCategory, select, position, startTour } = useAppStore()
+  const { query, category, setQuery, setCategory, select, position, startTour, startWalk } = useAppStore()
   const me = position && isInArea(position.lngLat) ? position.lngLat : null
   const reference = me ?? MOSQUE_ORIGIN
   const places = filterPlaces(PLACES, query, category).map((place) => ({
@@ -29,6 +29,13 @@ export function PlaceList() {
       <PersonalPoints />
       <CodeEntry />
       <OfflineStatus />
+      <button type="button" className="tour-start is-walk" onClick={startWalk}>
+        <Icon name="walk" size={22} />
+        <span>
+          <strong>Marcher sur le parvis</strong>
+          <small>À hauteur d’homme, au pied de la Grande Mosquée.</small>
+        </span>
+      </button>
       {TOUR_IDS.map((id) => (
         <button key={id} type="button" className="tour-start" onClick={() => startTour(id)}>
           <Icon name="play" size={18} />

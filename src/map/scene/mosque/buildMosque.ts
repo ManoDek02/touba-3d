@@ -22,6 +22,15 @@ const FLOOR = 1.5
 const WALL = 11.5
 const ROOF = FLOOR + WALL
 
+export const CORNER_MINARETS: readonly LocalPoint[] = [[38, 27], [38, -23], [-46, 32], [-46, -23]]
+export const KIOSKS: readonly LocalPoint[] = [[20, -42], [27, -42], [34, -42]]
+/** Portails : position et orientation. */
+export const PORTALS: readonly (readonly [LocalPoint, angle: number])[] = [
+  [[46.5, 0], Math.PI / 2],
+  [[2, 33.5], Math.PI],
+  [[2, -29.5], 0],
+]
+
 /** Pose un objet dans le repère du plan (x : qibla, y : nord) à une altitude donnée. */
 function place<T extends THREE.Object3D>(object: T, [x, y]: LocalPoint, altitude = 0, angle = 0): T {
   object.position.set(x, altitude, -y)
@@ -87,20 +96,14 @@ export function buildMosque(m: MosqueMaterials, detailed: boolean) {
   mosque.add(place(dome(6.8, m.blueDome, m), [21, -20], ROOF - 0.2))
   mosque.add(place(dome(6.8, m.greenDome, m), [21, 21], ROOF - 0.2))
 
-  const east = Math.PI / 2
-  for (const [spot, angle, floor] of [
-    [[46.5, 0], east, FLOOR],
-    [[2, 33.5], Math.PI, FLOOR],
-    [[2, -29.5], 0, FLOOR],
-  ] as const) {
-    mosque.add(place(portal(11, 15, m), spot, floor, angle))
+  for (const [spot, angle] of PORTALS) {
+    mosque.add(place(portal(11, 15, m), spot, FLOOR, angle))
     const out = 0.5
     const [dx, dy] = [Math.sin(angle) * out, -Math.cos(angle) * out]
     mosque.add(place(steps(9, 4, (FLOOR - PAVING_TOP) / 4, m), [spot[0] + dx, spot[1] + dy], PAVING_TOP, angle))
   }
 
-  const corners: LocalPoint[] = [[38, 27], [38, -23], [-46, 32], [-46, -23]]
-  for (const corner of corners) {
+  for (const corner of CORNER_MINARETS) {
     mosque.add(place(minaret(66, 3.7, m), corner))
     mosque.add(place(prism(5.6, 5.4, ROOF + 2.4, m.pink), corner))
     mosque.add(place(prism(5.8, 5.8, 0.9, m.band), corner, ROOF + 2.4))
@@ -112,16 +115,16 @@ export function buildMosque(m: MosqueMaterials, detailed: boolean) {
 
   const glows: Glow[] = [
     [LAMP_FALL_LOCAL[0], 66, -LAMP_FALL_LOCAL[1], 30, 0.3],
-    ...[...corners, ...recent].map(([x, y]): Glow => [x, 58, -y, 16, 0.3]),
+    ...[...CORNER_MINARETS, ...recent].map(([x, y]): Glow => [x, 58, -y, 16, 0.3]),
     [25, 26, 0, 30, 0.16],
   ]
   const pools: Glow[] = [
     [0, PAVING_TOP + 0.05, 0, 150, 0.3],
   ]
   if (detailed) {
-    for (const x of [20, 27, 34]) mosque.add(place(kiosk(m), [x, -42], PAVING_TOP))
+    for (const spot of KIOSKS) mosque.add(place(kiosk(m), spot, PAVING_TOP))
     const extras = furniture(PAVING_TOP, m)
-    mosque.add(...extras.objects, ...pilgrims(150, PAVING_TOP, m))
+    mosque.add(...extras.objects, ...pilgrims(PAVING_TOP, m))
     glows.push(...extras.glows)
     pools.push(...extras.pools)
   }
